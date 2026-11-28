@@ -363,9 +363,11 @@ namespace KhanLogistics.Controllers
                         DispId = d.DispId,
                         FactoryName = _context.TblFactories.Where(f => f.FID == d.DisVid).Select(f => f.FactoryName).FirstOrDefault() ?? "Unknown",
                         ChallanNo = d.ChallanNo,
+                        Lr = d.Lr,
                         ExNo = d.ExNo,
                         DispatchDate = d.DispatchDate ?? DateTime.MinValue,
                         DispatchQuantity = d.DispatchQuantity,
+                        Advance = d.Advance,
                         Destination = !string.IsNullOrEmpty(d.Destination) ? d.Destination :
                                       !string.IsNullOrEmpty(d.PartyName) ? d.PartyName :
                                       !string.IsNullOrEmpty(d.Lr) ? d.Lr : d.DeliveryNum,
@@ -398,11 +400,13 @@ namespace KhanLogistics.Controllers
                 // Add header row
                 worksheet.Cells[1, 1].Value = "Factory Name";
                 worksheet.Cells[1, 2].Value = "Challan No.";
-                worksheet.Cells[1, 3].Value = "Ex. No.";
-                worksheet.Cells[1, 4].Value = "Dispatch Date";
-                worksheet.Cells[1, 5].Value = "Vehicle No.";
-                worksheet.Cells[1, 6].Value = "Qty.";
-                worksheet.Cells[1, 7].Value = "Destination";
+                worksheet.Cells[1, 3].Value = "LR No.";
+                worksheet.Cells[1, 4].Value = "Ex. No.";
+                worksheet.Cells[1, 5].Value = "Dispatch Date";
+                worksheet.Cells[1, 6].Value = "Vehicle No.";
+                worksheet.Cells[1, 7].Value = "Qty.";
+                worksheet.Cells[1, 8].Value = "Advance";
+                worksheet.Cells[1, 9].Value = "Destination";
 
                 // Add data rows
                 int row = 2;
@@ -410,11 +414,13 @@ namespace KhanLogistics.Controllers
                 {
                     worksheet.Cells[row, 1].Value = item.FactoryName;
                     worksheet.Cells[row, 2].Value = item.ChallanNo;
-                    worksheet.Cells[row, 3].Value = item.ExNo;
-                    worksheet.Cells[row, 4].Value = item.DispatchDate != DateTime.MinValue ? item.DispatchDate.ToString("dd-MM-yyyy") : "";
-                    worksheet.Cells[row, 5].Value = item.VehicleNo;
-                    worksheet.Cells[row, 6].Value = item.DispatchQuantity;
-                    worksheet.Cells[row, 7].Value = item.Destination;
+                    worksheet.Cells[row, 3].Value = item.Lr;
+                    worksheet.Cells[row, 4].Value = item.ExNo;
+                    worksheet.Cells[row, 5].Value = item.DispatchDate != DateTime.MinValue ? item.DispatchDate.ToString("dd-MM-yyyy") : "";
+                    worksheet.Cells[row, 6].Value = item.VehicleNo;
+                    worksheet.Cells[row, 7].Value = item.DispatchQuantity;
+                    worksheet.Cells[row, 8].Value = item.Advance;
+                    worksheet.Cells[row, 9].Value = item.Destination;
                     row++;
                 }
 

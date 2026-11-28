@@ -1,7 +1,7 @@
 @model KhanLogistics.Models.ViewModel.DispatchVm
 
 
-<h1 style="text-align:center">Short / Damage</h1>
+<h1 style="text-align:center">Shortage</h1>
 
 <div class="filter-section">
     <div style="width: 100px; padding-bottom: 25px;">
@@ -36,6 +36,7 @@
             <select name="reportType" class="form-control" required>
                 <option value="Shortage">Shortage Report</option>
                 <option value="Receipt">Receipt Report</option>
+                <option value="NotReceived">Not Received Report</option>
             </select>
         </div>
         <button type="submit" class="btn btn-success">Export to Excel</button>
@@ -74,12 +75,13 @@
             var row = $(this).closest('tr');
             var dispId = $(this).data('id');
             var shortage = row.find('.editable-shortage').val();
+            var shortageType = row.find('.editable-shortage-type').val();
             var isReceived = row.find('.editable-received').prop('checked');
 
             $.ajax({
                 url: '@Url.Action("UpdateShortageAndReceived", "Dispatch")',
                 type: 'POST',
-                data: { dispId: dispId, shortage: shortage, isReceived: isReceived },
+                data: { dispId: dispId, shortage: shortage, shortageType: shortageType, isReceived: isReceived },
                 success: function (response) {
                     if (response.success) {
                         alert('Shortage and received status updated successfully.');

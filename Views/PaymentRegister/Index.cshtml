@@ -1,0 +1,155 @@
+@model KhanLogistics.Models.ViewModel.PaymentRegisterVm
+@{
+    ViewData["Title"] = "Payment Details Register";
+    string reportDate = DateTime.Now.ToString("dd-MM-yyyy");
+}
+
+<div class="container-fluid" style="padding: 20px;">
+    <!-- Top Action Bar -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2>Payment Details Register</h2>
+        <div>
+            <a asp-action="Advices" asp-route-startDate="@ViewBag.StartDate" asp-route-endDate="@ViewBag.EndDate" asp-route-fid="@ViewBag.SelectedFID" asp-route-volume="@ViewBag.SelectedVolume"
+               class="btn btn-primary font-weight-bold me-2">
+                &#128196; Payment Advice Preview
+            </a>
+            <a asp-action="ExportAdvicesToExcel" asp-route-startDate="@ViewBag.StartDate" asp-route-endDate="@ViewBag.EndDate" asp-route-fid="@ViewBag.SelectedFID" asp-route-volume="@ViewBag.SelectedVolume"
+               class="btn btn-success font-weight-bold me-2">
+                &#128202; Export Payment Advices to Excel
+            </a>
+            <a asp-action="ExportToExcel" asp-route-startDate="@ViewBag.StartDate" asp-route-endDate="@ViewBag.EndDate" asp-route-fid="@ViewBag.SelectedFID" asp-route-volume="@ViewBag.SelectedVolume"
+               class="btn btn-outline-success font-weight-bold me-2">
+                &#128196; Export to Excel (Auto PAGE)
+            </a>
+            <a href="javascript:window.print();" class="btn btn-outline-secondary">
+                &#128438; Print
+            </a>
+        </div>
+    </div>
+
+    <!-- Filter Card -->
+    <div class="card mb-3 shadow-sm no-print">
+        <div class="card-body">
+            <form method="get" asp-action="Index" class="row g-3 align-items-end">
+                <div class="col-md-2">
+                    <label class="form-label font-weight-bold">Start Date</label>
+                    <input type="date" name="startDate" class="form-control" value="@ViewBag.StartDate" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label font-weight-bold">End Date</label>
+                    <input type="date" name="endDate" class="form-control" value="@ViewBag.EndDate" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label font-weight-bold">Factory</label>
+                    <select name="fid" class="form-select" asp-items="ViewBag.Factories">
+                        <option value="">-- All Factories --</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label font-weight-bold">Register Volume</label>
+                    <select name="volume" class="form-select" asp-items="ViewBag.Volumes"></select>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary w-100">&#128269; Filter Payments</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Report Container (Matches Reference Image 2: ULTRATECH PAYMENT REPORT) -->
+    <div class="card shadow">
+        <div class="card-header text-center bg-primary text-white py-3">
+            <h3 class="mb-0 font-weight-bold">@Model.FactoryName.ToUpper() PAYMENT REPORT @reportDate</h3>
+            <small>Khan Logistics &bull; Automated Bill Register Page Integration &bull; <strong>@Model.VolumeFilterLabel</strong></small>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-bordered table-striped mb-0 text-center align-middle" id="tblPaymentRegister">
+                    <thead class="table-dark">
+                        <tr>
+                            <th style="width: 18%;">BILL</th>
+                            <th style="width: 16%;">REGISTER PAGE</th>
+                            <th style="width: 13%;" class="text-end">AMOUNT</th>
+                            <th style="width: 13%;" class="text-end">RECEIVED</th>
+                            <th style="width: 13%;" class="text-end">TDS</th>
+                            <th style="width: 13%;" class="text-end">GST</th>
+                            <th style="width: 14%;" class="text-end">DEDUCTION</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!Model.Items.Any())
+                        {
+                            <tr>
+                                <td colspan="7" class="py-4 text-muted">No payment records found for the selected date range.</td>
+                            </tr>
+                        }
+                        @foreach (var item in Model.Items)
+                        {
+                            <tr>
+                                <td class="font-weight-bold text-start ps-3">@item.BillNum</td>
+                                <td>
+                                    @if (item.PageNumber == "Pending")
+                                    {
+                                        <span class="badge bg-warning text-dark">Pending</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary font-monospace" style="font-size: 13px;">@item.PageNumber</span>
+                                    }
+                                </td>
+                                <td class="text-end pe-3 font-weight-bold">₹@item.Amount.ToString("N2")</td>
+                                <td class="text-end pe-3 text-success font-weight-bold">₹@item.Received.ToString("N2")</td>
+                                <td class="text-end pe-3">@(item.Tds > 0 ? "₹" + item.Tds.ToString("N2") : "-")</td>
+                                <td class="text-end pe-3">@(item.Gst > 0 ? "₹" + item.Gst.ToString("N2") : "-")</td>
+                                <td class="text-end pe-3 text-danger">@(item.Deduction > 0 ? "₹" + item.Deduction.ToString("N2") : "-")</td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot class="table-secondary font-weight-bold">
+                        <tr style="border-top: 2px solid #000; border-bottom: 2px solid #000; font-size: 14px;">
+                            <td colspan="2" class="text-end pe-3">TOTAL:</td>
+                            <td class="text-end pe-3">₹@Model.TotalAmount.ToString("N2")</td>
+                            <td class="text-end pe-3 text-success">₹@Model.TotalReceived.ToString("N2")</td>
+                            <td class="text-end pe-3">₹@Model.TotalTds.ToString("N2")</td>
+                            <td class="text-end pe-3">₹@Model.TotalGst.ToString("N2")</td>
+                            <td class="text-end pe-3 text-danger">₹@Model.TotalDeduction.ToString("N2")</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+        <!-- Summary Box (Reference Image 2 Metrics) -->
+        <div class="card-footer bg-light p-4">
+            <div class="row justify-content-end">
+                <div class="col-md-5">
+                    <table class="table table-sm table-bordered bg-white shadow-sm">
+                        <tbody>
+                            <tr>
+                                <td class="font-weight-bold ps-3">AFTER TDS</td>
+                                <td class="text-end pe-3 font-weight-bold">₹@Model.AfterTds.ToString("N2")</td>
+                            </tr>
+                            <tr>
+                                <td class="font-weight-bold ps-3">AFTER GST</td>
+                                <td class="text-end pe-3 font-weight-bold">₹@Model.AfterGst.ToString("N2")</td>
+                            </tr>
+                            <tr class="table-primary">
+                                <td class="font-weight-bold ps-3" style="font-size: 15px;">AFTER DED</td>
+                                <td class="text-end pe-3 font-weight-bold" style="font-size: 15px;">₹@Model.AfterDed.ToString("N2")</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    @@media print {
+        .no-print, .btn, nav, header, footer { display: none !important; }
+        .card { border: none !important; box-shadow: none !important; }
+        .card-header { background-color: #f8f9fa !important; color: #000 !important; }
+        table { font-size: 11px !important; }
+    }
+</style>
+

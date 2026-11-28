@@ -215,6 +215,7 @@ public IActionResult UploadBill()
                                             if (!billDictionary.ContainsKey(billNumber))
                                             {
                                                 var existingBill = _transportMgmtContext.BillTables.FirstOrDefault(b => b.BillNum == billNumber && b.FID == factoryId);
+                                                bool isJswFactory = factoryId == 3 || (!string.IsNullOrEmpty(factoryName) && factoryName.Contains("JSW", StringComparison.OrdinalIgnoreCase));
                                                 if (existingBill == null)
                                                 {
                                                     var newBill = new BillTable
@@ -222,7 +223,8 @@ public IActionResult UploadBill()
                                                         BillNum = billNumber,
                                                         BillDate = billDate ?? DateTime.Now,
                                                         BillType = GetBillType(row[colBillType]?.ToString() ?? "", factoryName),
-                                                        FID = factoryId
+                                                        FID = factoryId,
+                                                        GstDate = isJswFactory ? (billDate ?? DateTime.Now) : null
                                                     };
 
                                                     _transportMgmtContext.BillTables.Add(newBill);
@@ -235,6 +237,10 @@ public IActionResult UploadBill()
                                                     if (billDate.HasValue)
                                                     {
                                                         existingBill.BillDate = billDate.Value;
+                                                        if (isJswFactory || existingBill.FID == 3)
+                                                        {
+                                                            existingBill.GstDate = billDate.Value;
+                                                        }
                                                     }
                                                     billDictionary.Add(billNumber, existingBill);
                                                 }
@@ -268,6 +274,25 @@ public IActionResult UploadBill()
                         {
                             _transportMgmtContext.TblDispatches.UpdateRange(updatedDispatches);
                             await _transportMgmtContext.SaveChangesAsync();
+
+                            // Automatically assign eligible bills (>= Aug 2026) to permanent Bill Register pages
+                            try
+                            {
+                                var affectedBillIds = updatedDispatches
+                                    .Where(d => d.BillID.HasValue)
+                                    .Select(d => d.BillID!.Value)
+                                    .Distinct()
+                                    .ToList();
+
+                                await BillRegisterController.AutoAssignForBillsAsync(
+                                    _transportMgmtContext,
+                                    affectedBillIds,
+                                    User?.Identity?.Name ?? "Admin");
+                            }
+                            catch (Exception regEx)
+                            {
+                                Console.WriteLine($"[AutoRegisterAssign Notice] {regEx.Message}");
+                            }
                         }
 
                         return Ok(new { SuccessCount = updatedDispatches.Count, FailedRecords = failedRecords });
@@ -411,12 +436,16 @@ public IActionResult UploadBill()
                     return BadRequest("No records selected.");
                 }
 
+                var affectedBillIds = new HashSet<int>();
                 foreach (var dispId in model.SelectedDispatchIds)
                 {
                     var dispatch = await _transportMgmtContext.TblDispatches.FirstOrDefaultAsync(d => d.DispId == dispId);
                     if (dispatch != null)
                     {
                         var existingBill = await _transportMgmtContext.BillTables.FirstOrDefaultAsync(b => b.BillNum == model.BillNumber);
+
+                        int targetFid = dispatch.DisVid ?? 10;
+                        bool isJsw = targetFid == 3;
 
                         if (existingBill == null)
                         {
@@ -425,21 +454,42 @@ public IActionResult UploadBill()
                                 BillNum = model.BillNumber,
                                 BillDate = model.BillDate,
                                 BillType = "Invoice",
-                                FID = 10
+                                FID = targetFid,
+                                GstDate = isJsw ? model.BillDate : null
                             };
 
                             _transportMgmtContext.BillTables.Add(newBill);
                             await _transportMgmtContext.SaveChangesAsync();
                             dispatch.BillID = newBill.BillID;
+                            affectedBillIds.Add(newBill.BillID);
                         }
                         else
                         {
+                            if (existingBill.FID == 3 || isJsw)
+                            {
+                                existingBill.BillDate = model.BillDate;
+                                existingBill.GstDate = model.BillDate;
+                            }
                             dispatch.BillID = existingBill.BillID;
+                            affectedBillIds.Add(existingBill.BillID);
                         }
                     }
                 }
 
                 await _transportMgmtContext.SaveChangesAsync();
+
+                try
+                {
+                    await BillRegisterController.AutoAssignForBillsAsync(
+                        _transportMgmtContext,
+                        affectedBillIds,
+                        User?.Identity?.Name ?? "Admin");
+                }
+                catch (Exception regEx)
+                {
+                    Console.WriteLine($"[AutoRegisterAssign Notice] {regEx.Message}");
+                }
+
                 return Ok(new { message = "Bill updated successfully." });
             }
             catch (Exception ex)

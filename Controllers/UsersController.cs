@@ -136,6 +136,8 @@ namespace KhanLogistics.Controllers
 
             if (obj != null)
             {
+                HttpContext.Session.SetString(KhanLogistics.Services.PaymentSessionHelper.SessionUserKey, obj.UserName ?? "Admin");
+                HttpContext.Session.SetString(KhanLogistics.Services.PaymentSessionHelper.SessionRoleKey, obj.Role ?? "Admin");
                 return Task.FromResult<IActionResult>(RedirectToAction("Index", "Home"));
             }
             return Task.FromResult<IActionResult>(View("Login"));

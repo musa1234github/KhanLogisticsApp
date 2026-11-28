@@ -16,6 +16,7 @@ namespace KhanLogistics.Models
         public double? FinalPrice { get; set; }
         public int? DisVid { get; set; }
         public int? Shortage { get; set; }
+        public string? ShortageType { get; set; }
         public int? BillID { get; set; }
         public BillTable? bill { get; set; }
         public string? VehicleNo { get; set; }
@@ -25,6 +26,7 @@ namespace KhanLogistics.Models
         public double? TotalValue { get; set; }
         public bool? IsReceived { get; set; }
         public string? ExNo { get; set; }
+        public double? Advance { get; set; }
     }
 
 }

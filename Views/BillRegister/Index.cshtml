@@ -1,0 +1,525 @@
+@model KhanLogistics.Models.ViewModel.BillRegisterMappingVm
+@{
+    ViewData["Title"] = "Register Page Mapping & Assignment";
+    string[] monthNames = System.Globalization.DateTimeFormatInfo.CurrentInfo.MonthNames;
+}
+
+<div class="container-fluid" style="padding: 20px;">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2>Register Page Mapping &amp; Assignment</h2>
+        <div>
+            <a asp-controller="ManualBill" asp-action="Create" asp-route-fid="@Model.SelectedFID" class="btn btn-primary font-weight-bold shadow-sm me-2">
+                ➕ Add New Bill
+            </a>
+            <a asp-controller="ManualBill" asp-action="Index" class="btn btn-outline-secondary me-2">
+                📋 Manual Bills
+            </a>
+            @if (Model.SelectedFID.HasValue)
+            {
+                <a asp-action="Print" asp-route-month="@Model.SelectedMonth" asp-route-year="@Model.SelectedYear" asp-route-fid="@Model.SelectedFID" asp-route-volume="@Model.SelectedVolume" asp-route-draftPreview="true"
+                   class="btn btn-outline-dark me-2" target="_blank">&#128065; Draft Preview (Read-Only)</a>
+            }
+            <a asp-action="Print" asp-route-month="@Model.SelectedMonth" asp-route-year="@Model.SelectedYear" asp-route-fid="@Model.SelectedFID" asp-route-volume="@Model.SelectedVolume"
+               class="btn btn-success" target="_blank">&#128438; Preview / Print Register</a>
+        </div>
+    </div>
+
+    @if (Model.AutoAssignedCount > 0)
+    {
+        <div class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
+            <strong>&#10003; Automatic Register Assignment Complete (@Model.VolumeShortLabel):</strong> Permanently assigned <strong>@Model.AutoAssignedCount</strong> new/unassigned bill(s) using continuous factory page and serial numbers without altering any existing locked entries.
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            @TempData["SuccessMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["InfoMessage"] != null)
+    {
+        <div class="alert alert-info alert-dismissible fade show" role="alert">
+            @TempData["InfoMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            @TempData["ErrorMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- Filter Card -->
+    <div class="card mb-3 shadow-sm">
+        <div class="card-body">
+            <form method="get" asp-action="Index" class="row g-3 align-items-end">
+                <div class="col-md-2">
+                    <label class="form-label font-weight-bold">Dispatch Month</label>
+                    <select name="month" class="form-select">
+                        @for (int m = 1; m <= 12; m++)
+                        {
+                            <option value="@m" selected="@(m == Model.SelectedMonth)">@monthNames[m - 1]</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label font-weight-bold">Dispatch Year</label>
+                    <select name="year" class="form-select">
+                        @for (int y = 2024; y <= 2028; y++)
+                        {
+                            <option value="@y" selected="@(y == Model.SelectedYear)">@y</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label font-weight-bold">Factory / Transporter</label>
+                    <select name="fid" class="form-select" asp-items="ViewBag.Factories">
+                        <option value="">-- All Factories --</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label font-weight-bold">Register Volume</label>
+                    <select name="volume" class="form-select" asp-items="ViewBag.Volumes"></select>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary w-100">&#128269; Filter Bills</button>
+                </div>
+
+                <!-- Compact Bill Search Row -->
+                <div class="col-12 pt-2 mt-2 border-top">
+                    <div class="row g-2 align-items-center">
+                        <div class="col-md-auto">
+                            <label for="searchBillInput" class="col-form-label fw-bold mb-0">Search Bill:</label>
+                        </div>
+                        <div class="col-md-5">
+                            <input type="text"
+                                   id="searchBillInput"
+                                   name="searchBill"
+                                   value="@Model.SearchBill"
+                                   class="form-control"
+                                   placeholder="Search by Bill Number..." />
+                        </div>
+                        <div class="col-md-auto">
+                            <button type="submit" class="btn btn-dark">&#128269; Search</button>
+                            @if (Model.HasSearchQuery)
+                            {
+                                <a asp-action="Index"
+                                   asp-route-month="@Model.SelectedMonth"
+                                   asp-route-year="@Model.SelectedYear"
+                                   asp-route-fid="@Model.SelectedFID"
+                                   asp-route-volume="@Model.SelectedVolume"
+                                   class="btn btn-outline-secondary ms-1">Clear</a>
+                            }
+                        </div>
+                        <div class="col-md">
+                            <small class="text-muted">Global search across all dispatch months, years, factories &amp; volumes (complete, partial, or numeric bill number).</small>
+                        </div>
+                    </div>
+                </div>
+            </form>
+            <div class="mt-3 pt-2 border-top d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div>
+                    <span class="badge @(Model.ResolvedVolume == 1 ? "bg-secondary" : "bg-dark") me-2">@Model.VolumeTitle</span>
+                    @if (!Model.IsCanonicalVolumeForMonth)
+                    {
+                        <span class="badge bg-warning text-dark">Cross-Volume View</span>
+                    }
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-1">
+                    <small class="text-muted fw-bold me-1">Vol. 1 (Jan–Jul 2026):</small>
+                    @for (int vm = 1; vm <= 7; vm++)
+                    {
+                        bool isActive = Model.SelectedYear == 2026 && Model.SelectedMonth == vm && Model.ResolvedVolume == 1;
+                        <a asp-action="Index" asp-route-month="@vm" asp-route-year="2026" asp-route-fid="@Model.SelectedFID" asp-route-volume="1"
+                           class="btn btn-sm @(isActive ? "btn-dark fw-bold" : "btn-outline-secondary")">
+                            @monthNames[vm - 1].Substring(0, 3)
+                        </a>
+                    }
+                    <small class="text-muted fw-bold ms-2 me-1">Vol. 2 (Aug 2026+):</small>
+                    @for (int vm = 8; vm <= 11; vm++)
+                    {
+                        bool isActive = Model.SelectedYear == 2026 && Model.SelectedMonth == vm && Model.ResolvedVolume == 2;
+                        <a asp-action="Index" asp-route-month="@vm" asp-route-year="2026" asp-route-fid="@Model.SelectedFID" asp-route-volume="2"
+                           class="btn btn-sm @(isActive ? "btn-primary fw-bold" : "btn-outline-primary")">
+                            @monthNames[vm - 1].Substring(0, 3)
+                        </a>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (Model.HasSearchQuery)
+    {
+        <!-- Global Bill Search Results Card (Read-Only) -->
+        <div class="card mb-3 border-dark shadow-sm" id="billSearchResultsCard">
+            <div class="card-header bg-dark text-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <strong>&#128269; Global Search Results for &ldquo;@Model.SearchBill&rdquo;</strong>
+                    <span class="badge bg-info text-dark ms-2">@Model.SearchResults.Count match(es)</span>
+                    <span class="badge bg-secondary ms-1">All Months, Factories &amp; Volumes</span>
+                </div>
+                <a asp-action="Index"
+                   asp-route-month="@Model.SelectedMonth"
+                   asp-route-year="@Model.SelectedYear"
+                   asp-route-fid="@Model.SelectedFID"
+                   asp-route-volume="@Model.SelectedVolume"
+                   class="btn btn-sm btn-outline-light">Clear Search</a>
+            </div>
+            <div class="card-body p-0">
+                @if (!Model.SearchResults.Any())
+                {
+                    <div class="p-4 text-center text-muted">
+                        No bills found matching <strong>&ldquo;@Model.SearchBill&rdquo;</strong> across any dispatch month, factory, or register volume.
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover table-bordered mb-0 align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Bill Number</th>
+                                    <th class="text-center">Bill Date</th>
+                                    <th class="text-center">Dispatch Date</th>
+                                    <th class="text-center">Dispatch Month / Year</th>
+                                    <th>Factory / Transporter</th>
+                                    <th>Register Volume</th>
+                                    <th class="text-center">Register Page</th>
+                                    <th class="text-center">Serial No.</th>
+                                    <th class="text-center">Assignment Status</th>
+                                    <th class="text-center">Navigation</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var r in Model.SearchResults)
+                                {
+                                    <tr>
+                                        <td>
+                                            <strong>@r.BillNum</strong>
+                                            @if (r.IsManualBill)
+                                            {
+                                                <span class="badge ms-1" style="background-color: #6f42c1; color: #fff;">Manual</span>
+                                            }
+                                            @if (r.IsLateBill)
+                                            {
+                                                <span class="badge bg-info text-dark ms-1">Late Bill</span>
+                                            }
+                                        </td>
+                                        <td class="text-center">@r.BillDateDisplay</td>
+                                        <td class="text-center">@r.DispatchDateDisplay</td>
+                                        <td class="text-center">
+                                            <span class="fw-semibold">@r.DispatchMonthYearDisplay</span>
+                                            @if (r.DiffersFromSelectedMonth)
+                                            {
+                                                <span class="badge bg-warning text-dark ms-1" title="This bill's dispatch month differs from the currently selected filter month">Different Month</span>
+                                            }
+                                        </td>
+                                        <td>@r.FactoryName</td>
+                                        <td>@r.VolumeLabel</td>
+                                        <td class="text-center">
+                                            @if (r.PageNumber > 0)
+                                            {
+                                                <span class="badge bg-primary">Page @r.PageNumber</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-secondary">Pending</span>
+                                            }
+                                        </td>
+                                        <td class="text-center">@r.SerialNumberDisplay</td>
+                                        <td class="text-center">
+                                            @if (r.AssignmentStatus == "Locked")
+                                            {
+                                                <span class="badge bg-success">&#128274; Locked</span>
+                                            }
+                                            else if (r.AssignmentStatus == "Assigned")
+                                            {
+                                                <span class="badge bg-info text-dark">Assigned</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-warning text-dark">Unassigned</span>
+                                            }
+                                        </td>
+                                        <td class="text-center">
+                                            @if (r.DispatchMonth.HasValue && r.DispatchYear.HasValue)
+                                            {
+                                                <a asp-action="Index"
+                                                   asp-route-month="@r.DispatchMonth"
+                                                   asp-route-year="@r.DispatchYear"
+                                                   asp-route-fid="@r.FID"
+                                                   asp-route-volume="@(r.RegisterVolume is 1 or 2 ? r.RegisterVolume : (int?)null)"
+                                                   asp-route-highlightBill="@r.BillNum"
+                                                   asp-route-focusBillId="@r.BillID"
+                                                   asp-route-focusManualBillId="@r.ManualBillID"
+                                                   asp-route-noAutoAssign="true"
+                                                   class="btn btn-sm btn-outline-primary">
+                                                    Open in Register
+                                                </a>
+                                            }
+                                            @if (r.IsManualBill)
+                                            {
+                                                <a asp-controller="ManualBill"
+                                                   asp-action="Details"
+                                                   asp-route-id="@r.ManualBillID"
+                                                   class="btn btn-sm btn-outline-secondary ms-1">
+                                                    Details
+                                                </a>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+
+    <!-- Status & Assignment Card -->
+    <div class="row mb-3">
+        <div class="col-md-3">
+            <div class="card text-center border-primary shadow-sm">
+                <div class="card-body">
+                    <h6 class="text-muted">Total Bills in Month</h6>
+                    <h3 class="text-primary">@Model.TotalBillsCount</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center border-success shadow-sm">
+                <div class="card-body">
+                    <h6 class="text-muted">Assigned to Pages</h6>
+                    <h3 class="text-success">@Model.AssignedBillsCount</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center border-warning shadow-sm">
+                <div class="card-body">
+                    <h6 class="text-muted">Unassigned (Pending)</h6>
+                    <h3 class="text-warning">@Model.UnassignedBillsCount</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center @(Model.IsBookLocked ? "border-dark bg-light" : "border-info") shadow-sm">
+                <div class="card-body">
+                    <h6 class="text-muted">Register Lock Status</h6>
+                    <h4 class="@(Model.IsBookLocked ? "text-danger" : "text-info")">
+                        @(Model.IsBookLocked ? "🔒 LOCKED" : "🔓 UNLOCKED")
+                    </h4>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (!Model.SelectedFID.HasValue)
+    {
+        <!-- Factory Selection Advisory Banner -->
+        <div class="alert alert-info border-info shadow-sm mb-4">
+            <h5 class="alert-heading font-weight-bold">ℹ️ Factory / Transporter Selection Required</h5>
+            <p class="mb-0">
+                To view or automatically assign physical register pages (<strong>Vol. 1: Jan–Jul 2026</strong> or <strong>Vol. 2: Aug 2026 onward</strong>), please select a specific <strong>Factory / Transporter</strong> in the filter above. 
+                Each factory maintains its own independent physical register volumes, continuous month-to-month page-number sequences, and signature ledger.
+            </p>
+        </div>
+    }
+    else
+    {
+        @if (Model.CrossVolumeNotices != null && Model.CrossVolumeNotices.Any())
+        {
+            <div class="alert alert-info border-info shadow-sm mb-3">
+                <h6 class="alert-heading font-weight-bold mb-1">ℹ️ Cross-Volume Supplementary Reference</h6>
+                @foreach (var notice in Model.CrossVolumeNotices)
+                {
+                    <div class="small">@notice</div>
+                }
+            </div>
+        }
+        @if (Model.IsPreAutoAssignCutoffMonth)
+        {
+            <!-- Pre-2026 Draft Preview Notice -->
+            <div class="alert alert-warning border-warning shadow-sm mb-4">
+                <h5 class="alert-heading font-weight-bold">📋 Pre-2026 Draft Preview Mode</h5>
+                <p class="mb-0">
+                    Automatic permanent assignment applies to <strong>Volume 1 (January–July 2026)</strong> and <strong>Volume 2 (August 2026 onward)</strong>. 
+                    Pre-2026 months remain in read-only <strong>Draft Preview</strong> mode without creating permanent register records.
+                </p>
+            </div>
+        }
+        else if (Model.UnassignedBillsCount > 0)
+        {
+            <!-- Cross-Month / Deferred Bill Informational Notice -->
+            <div class="alert alert-info border-info shadow-sm mb-4">
+                <h5 class="alert-heading font-weight-bold">ℹ️ Automatic Register Ownership Notice (@Model.VolumeShortLabel)</h5>
+                <p class="mb-0">
+                    <strong>@Model.UnassignedBillsCount</strong> unassigned bill(s) shown here await assignment under <strong>@Model.VolumeTitle</strong> or belong primarily to an earlier dispatch month/canonical volume.
+                </p>
+            </div>
+        }
+        else if (Model.IsBookLocked)
+        {
+            <!-- Automatic Assignment Status Confirmation -->
+            <div class="alert alert-success border-success shadow-sm mb-4 py-2 d-flex justify-content-between align-items-center">
+                <div>
+                    <strong>&#10003; Automatic Register Sync Active (@Model.VolumeShortLabel):</strong> All eligible bills for this factory and month are permanently assigned and locked in continuous sequence (Start Page <strong>@Model.StartPageNumber.ToString("D2")</strong>).
+                </div>
+                <span class="badge bg-success">Auto-Managed (Zero Manual Locking Needed)</span>
+            </div>
+        }
+    }
+
+    <!-- Table of Bills -->
+    @if (Model.IsFocusedBillView)
+    {
+        <div class="alert alert-warning border-warning shadow-sm d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3" id="focusedBillBanner">
+            <div>
+                <strong>&#128269; Focused Register View:</strong> Showing only selected bill
+                <span class="font-monospace fw-bold">@(Model.HighlightBill ?? $"ID #{Model.FocusBillId ?? Model.FocusManualBillId}")</span>
+                in <strong>@monthNames[Model.SelectedMonth - 1] @Model.SelectedYear</strong> (@Model.VolumeTitle).
+            </div>
+            <a asp-action="Index"
+               asp-route-month="@Model.SelectedMonth"
+               asp-route-year="@Model.SelectedYear"
+               asp-route-fid="@Model.SelectedFID"
+               asp-route-volume="@Model.SelectedVolume"
+               class="btn btn-sm btn-dark">
+                Show All @Model.TotalBillsCount Bills in @monthNames[Model.SelectedMonth - 1]
+            </a>
+        </div>
+    }
+
+    <div class="card shadow-sm">
+        <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+            <span>Bills Dispatched in @monthNames[Model.SelectedMonth - 1] @Model.SelectedYear &bull; <span class="badge bg-secondary">@Model.VolumeTitle</span></span>
+            <span>@(Model.IsFocusedBillView ? $"Showing {Model.Items.Count} selected bill (of {Model.TotalBillsCount} in month)" : $"Total: {Model.Items.Count} bills")</span>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover table-bordered mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 120px;" class="text-center">REGISTER PAGE</th>
+                            <th>Bill Number</th>
+                            <th style="width: 85px;" class="text-center">Bill Date</th>
+                            <th class="text-center" style="width: 50px;">LRs</th>
+                            <th class="text-end" style="width: 75px;">Qty (MT)</th>
+                            <th class="text-end" style="width: 100px;">Final Price</th>
+                            <th class="text-end" style="width: 90px;">GST (18%)</th>
+                            <th class="text-end font-weight-bold" style="width: 105px;">Final Amount</th>
+                            <th class="text-center" style="width: 85px;">R. Date</th>
+                            <th class="text-end" style="width: 95px;">R. Amount</th>
+                            <th class="text-end" style="width: 80px;">TDS</th>
+                            <th class="text-center" style="width: 85px;">GST R. Date</th>
+                            <th class="text-center" style="width: 80px;">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!Model.Items.Any())
+                        {
+                            <tr>
+                                <td colspan="13" class="text-center py-4 text-muted">
+                                    No bills found with dispatches in @monthNames[Model.SelectedMonth - 1] @Model.SelectedYear.
+                                </td>
+                            </tr>
+                        }
+                        @foreach (var item in Model.Items)
+                        {
+                            bool isHighlighted = Model.IsFocusedBillView && (
+                                (Model.FocusManualBillId.HasValue && item.ManualBillID == Model.FocusManualBillId.Value)
+                                || (Model.FocusBillId.HasValue && !item.IsManualBill && item.BillID == Model.FocusBillId.Value)
+                                || (!string.IsNullOrWhiteSpace(Model.HighlightBill) && string.Equals(item.BillNum?.Trim(), Model.HighlightBill.Trim(), StringComparison.OrdinalIgnoreCase)));
+                            <tr class="@(isHighlighted ? "table-warning border-warning" : "")" id="@(isHighlighted ? "highlighted-bill-row" : null)">
+                                <td class="text-center font-weight-bold">
+                                    @if (item.PageNumber > 0)
+                                    {
+                                        <span class="badge bg-primary">Page @item.PageNumber</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary">Pending</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (item.IsManualBill)
+                                    {
+                                        <a asp-controller="ManualBill" asp-action="Details" asp-route-id="@item.ManualBillID" class="text-decoration-none">
+                                            <strong class="text-primary font-monospace">@item.BillNum</strong>
+                                        </a>
+                                        <span class="badge ms-1" style="background-color: #6f42c1; color: #fff;" title="@item.BillDescription">
+                                            Manual: @item.BillDescription
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <strong>@item.BillNum</strong>
+                                    }
+                                    @if (item.IsLateBill)
+                                    {
+                                        <span class="badge bg-info">Late Bill</span>
+                                    }
+                                </td>
+                                <td class="text-center">@item.BillDateDisplay</td>
+                                <td class="text-center">@item.LrCount</td>
+                                <td class="text-end">@item.Quantity.ToString("N2")</td>
+                                <td class="text-end">₹@item.FinalPrice.ToString("N2")</td>
+                                <td class="text-end">₹@((item.Gst ?? 0).ToString("N2"))</td>
+                                <td class="text-end font-weight-bold">₹@item.FinalAmount.ToString("N2")</td>
+                                <td class="text-center">@(!string.IsNullOrEmpty(item.PaymentReceivedDateDisplay) ? item.PaymentReceivedDateDisplay : "-")</td>
+                                <td class="text-end">@(item.IsPaymentConfirmed && item.PaymentReceivedAmount.HasValue ? "₹" + item.PaymentReceivedAmount.Value.ToString("N2") : "-")</td>
+                                <td class="text-end">
+                                    @if (item.IsPaymentConfirmed)
+                                    {
+                                        <span>₹@(item.Tds.HasValue ? item.Tds.Value.ToString("N2") : "0.00")</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">-</span>
+                                    }
+                                </td>
+                                <td class="text-center">@(!string.IsNullOrEmpty(item.GstReceivedDateDisplay) ? item.GstReceivedDateDisplay : "-")</td>
+                                <td class="text-center">
+                                    @if (item.IsLocked)
+                                    {
+                                        <span class="badge bg-success">Locked</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-warning text-dark">Unassigned</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                    @if (Model.Items.Any())
+                    {
+                        <tfoot class="table-dark text-white font-weight-bold" style="border-top: 2px solid #000;">
+                            <tr>
+                                <td colspan="4" class="text-center font-weight-bold text-uppercase" style="letter-spacing: 0.5px;">
+                                    GRAND TOTAL
+                                </td>
+                                <td class="text-end font-weight-bold">@Model.TotalQuantity.ToString("N2")</td>
+                                <td class="text-end font-weight-bold">₹@Model.TotalFinalPrice.ToString("N2")</td>
+                                <td class="text-end font-weight-bold">₹@Model.TotalGst.ToString("N2")</td>
+                                <td class="text-end font-weight-bold">₹@Model.TotalFinalAmount.ToString("N2")</td>
+                                <td class="text-center text-muted">-</td>
+                                <td class="text-end font-weight-bold">@(Model.HasConfirmedPayments ? "₹" + Model.TotalReceivedAmount.ToString("N2") : "-")</td>
+                                <td class="text-end font-weight-bold">@(Model.HasConfirmedPayments ? "₹" + Model.TotalTds.ToString("N2") : "-")</td>
+                                <td class="text-center text-muted">-</td>
+                                <td class="text-center text-muted">-</td>
+                            </tr>
+                        </tfoot>
+                    }
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+

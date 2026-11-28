@@ -12,6 +12,18 @@
 
 
   <ItemGroup>
+    <Compile Remove="scratch\**" />
+    <Compile Remove="publish\**" />
+    <Compile Remove="publish_temp\**" />
+    <Content Remove="scratch\**" />
+    <Content Remove="publish\**" />
+    <Content Remove="publish_temp\**" />
+    <None Remove="scratch\**" />
+    <None Remove="publish\**" />
+    <None Remove="publish_temp\**" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Include="Views\Shared\Components\NearExpiryReminder\Default.cshtml" />
     <None Include="Views\Vehicle\ShowVehicle.cshtml" />
   </ItemGroup>

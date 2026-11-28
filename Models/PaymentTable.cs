@@ -11,6 +11,7 @@ namespace KhanLogistics.Models
         public int? FID { get; set; }
         public string? DocNumber { get; set; }
         public double? Shortage { get; set; }
+        public double? EarlyBankFeeDiscount { get; set; }
         
     }
 }

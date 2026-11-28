@@ -1,0 +1,198 @@
+@model KhanLogistics.Models.ViewModel.ManualBillGstRecordVm
+@{
+    ViewData["Title"] = "Record GST Received for Manual Bills";
+}
+
+<div class="container-fluid py-3 px-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h2 class="h3 font-weight-bold mb-1">🏛️ Manual Bill GST Received Management</h2>
+            <p class="text-muted mb-0">Record and verify GST receipt dates for Manual Bills with automatic whole-rupee amount matching.</p>
+        </div>
+        <div>
+            <a asp-action="Index" class="btn btn-outline-secondary">
+                ← Back to Manual Bills
+            </a>
+            <a asp-action="UploadPayment" class="btn btn-outline-success ms-2">
+                💳 Record / Upload Payment
+            </a>
+        </div>
+    </div>
+
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <strong>&#10003; Success:</strong> @TempData["SuccessMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <strong>⚠️ Error:</strong> @TempData["ErrorMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- Result Summary Card -->
+    @if (Model.IsProcessed)
+    {
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-2">
+                <span class="font-weight-bold">GST Processing Results</span>
+                <span class="badge bg-light text-dark">Total Records: @Model.TotalScanned</span>
+            </div>
+            <div class="card-body">
+                <div class="row text-center mb-3">
+                    <div class="col-md-4">
+                        <div class="p-3 border rounded bg-success bg-opacity-10">
+                            <h4 class="text-success font-weight-bold mb-0">@Model.TotalRecorded</h4>
+                            <div class="small text-muted font-weight-bold">Successfully Recorded</div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="p-3 border rounded bg-warning bg-opacity-10">
+                            <h4 class="text-warning font-weight-bold mb-0">@Model.TotalSkipped</h4>
+                            <div class="small text-muted font-weight-bold">Skipped (Already Set)</div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="p-3 border rounded bg-danger bg-opacity-10">
+                            <h4 class="text-danger font-weight-bold mb-0">@Model.TotalMismatches</h4>
+                            <div class="small text-muted font-weight-bold">Amount Mismatches / Errors</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="text-center" style="width: 50px;">#</th>
+                                <th>Manual Bill Number</th>
+                                <th class="text-center">GST Received Date</th>
+                                <th class="text-end">Verified GST (Input)</th>
+                                <th class="text-end">Manual Bill GST (DB)</th>
+                                <th class="text-center">Status</th>
+                                <th>Validation Message / Audit</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in Model.ProcessedItems)
+                            {
+                                <tr>
+                                    <td class="text-center font-monospace">@item.RowNumber</td>
+                                    <td class="font-weight-bold font-monospace">@item.BillNum</td>
+                                    <td class="text-center font-monospace">@(item.GstReceivedDate?.ToString("dd-MM-yyyy") ?? "-")</td>
+                                    <td class="text-end font-monospace">₹@item.GstAmountVerified.ToString("N2")</td>
+                                    <td class="text-end font-monospace">
+                                        @(item.BillGstAmount.HasValue ? "₹" + item.BillGstAmount.Value.ToString("N2") : "-")
+                                    </td>
+                                    <td class="text-center">
+                                        @if (item.Status == "Recorded")
+                                        {
+                                            <span class="badge bg-success">&#10003; Recorded</span>
+                                        }
+                                        else if (item.Status == "AlreadyRecorded")
+                                        {
+                                            <span class="badge bg-info text-dark">&#8505; Already Set</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-danger">&#10007; @item.Status</span>
+                                        }
+                                    </td>
+                                    <td class="small @(item.Status == "Recorded" ? "text-success font-weight-bold" : item.Status == "AlreadyRecorded" ? "text-muted" : "text-danger")">
+                                        @item.Message
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+
+    <div class="row g-4">
+        <!-- Option 1: Direct Single Bill GST Entry Form -->
+        <div class="col-lg-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-primary text-white py-2">
+                    <span class="font-weight-bold">✏️ Option 1: Record GST Received for Single Bill</span>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted small">
+                        Verify and record the GST receipt date for an individual manual bill.
+                    </p>
+
+                    <div class="alert alert-light border small text-muted mb-3">
+                        <strong class="text-dark">Matching Rule:</strong> The provided GST amount is verified against the Manual Bill's recorded GST amount.
+                        Decimal differences are ignored if the whole-rupee amounts match (consistent with the standard GST upload procedure).
+                        The bill's original GST amount remains unchanged.
+                    </div>
+
+                    <form method="post" asp-action="RecordGst">
+                        <div class="mb-3">
+                            <label class="form-label font-weight-bold">Manual Bill Number *</label>
+                            <input type="text" name="SingleBillNum" class="form-control font-monospace" placeholder="e.g. 2307082-27-281" required />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label font-weight-bold">GST Received Date *</label>
+                            <input type="date" name="SingleGstReceivedDate" class="form-control" value="@DateTime.Today.ToString("yyyy-MM-dd")" required />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label font-weight-bold">GST Amount for Verification (₹) *</label>
+                            <input type="number" step="0.01" name="SingleGstAmount" class="form-control font-monospace" placeholder="e.g. 89197.20" required />
+                            <div class="form-text small">Enter the GST amount to confirm against the bill's recorded tax amount.</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label font-weight-bold">Remarks (Optional)</label>
+                            <input type="text" name="SingleRemarks" class="form-control" placeholder="e.g. Received via GSTR-2B..." />
+                        </div>
+
+                        <button type="submit" class="btn btn-primary font-weight-bold w-100 shadow-sm py-2">
+                            🏛️ Verify & Save GST Receipt Date
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Option 2: Batch GST Excel Upload Form -->
+        <div class="col-lg-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-success text-white py-2">
+                    <span class="font-weight-bold">📁 Option 2: Batch Upload GST Received Workbook</span>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted small">
+                        Upload an Excel file containing GST receipt data for Manual Bills.
+                    </p>
+                    <div class="bg-light p-3 rounded mb-3 small border">
+                        <strong class="text-dark">Supported Column Headers:</strong>
+                        <ul class="mb-1 ps-3">
+                            <li><code>Bill Number</code> (Manual bill number)</li>
+                            <li><code>Gst Recvd.</code> (or Date / Received Date)</li>
+                            <li><code>Amount</code> (GST Amount for verification)</li>
+                        </ul>
+                        <span class="text-muted font-italic">&#10003; Whole-rupee matching is applied automatically.</span>
+                    </div>
+
+                    <form method="post" asp-action="RecordGst" enctype="multipart/form-data">
+                        <div class="mb-3">
+                            <label class="form-label font-weight-bold">Select GST Excel File (.xlsx, .xls)</label>
+                            <input type="file" name="File" class="form-control" accept=".xlsx,.xls" required />
+                        </div>
+                        <button type="submit" class="btn btn-success font-weight-bold w-100 shadow-sm py-2">
+                            ⬆️ Upload & Verify GST Receipts
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

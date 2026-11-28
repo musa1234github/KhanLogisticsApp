@@ -27,7 +27,28 @@
                 <td>@Html.DisplayFor(modelItem => item.DispatchDate)</td>
                 <td>@Html.DisplayFor(modelItem => item.DispatchQuantity)</td>
                 <td>
-                    <input type="number" class="editable-shortage" data-id="@item.DispId" value="@item.Shortage" />
+                    <div style="display:flex; gap:5px;">
+                        <input type="number" class="editable-shortage form-control" style="width: 80px;" data-id="@item.DispId" value="@item.Shortage" />
+                        <select class="editable-shortage-type form-control" data-id="@item.DispId" style="width: 80px;">
+                            <option value="">Type</option>
+                            @if (item.ShortageType == "Bag")
+                            {
+                                <option value="Bag" selected>Bag</option>
+                            }
+                            else
+                            {
+                                <option value="Bag">Bag</option>
+                            }
+                            @if (item.ShortageType == "Kg")
+                            {
+                                <option value="Kg" selected>Kg</option>
+                            }
+                            else
+                            {
+                                <option value="Kg">Kg</option>
+                            }
+                        </select>
+                    </div>
                 </td>
                 <td>@Html.DisplayFor(modelItem => item.ExNo)</td>
                 <td>@Html.DisplayFor(modelItem => item.UnitPrice)</td>

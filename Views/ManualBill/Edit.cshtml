@@ -1,0 +1,156 @@
+@model KhanLogistics.Models.ViewModel.ManualBillEditVm
+@{
+    ViewData["Title"] = $"Edit Manual Bill - {Model.BillNum}";
+}
+
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h2 class="h3 font-weight-bold mb-1">Edit Manual Bill</h2>
+                    <p class="text-muted mb-0">Update manual bill details. All edits are permanently audited.</p>
+                </div>
+                <div>
+                    <a asp-action="Details" asp-route-id="@Model.ManualBillID" class="btn btn-outline-secondary">&larr; Back to Details</a>
+                </div>
+            </div>
+
+            <form asp-action="Edit" method="post" class="card shadow-sm border-0">
+                @Html.AntiForgeryToken()
+                <input type="hidden" asp-for="ManualBillID" />
+                <input type="hidden" asp-for="IsActive" />
+
+                <div class="card-header bg-dark text-white py-3">
+                    <h5 class="mb-0">Edit Bill: @Model.BillNum</h5>
+                </div>
+
+                <div class="card-body p-4">
+                    <div asp-validation-summary="All" class="text-danger mb-3"></div>
+
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-4">
+                            <label asp-for="FID" class="form-label font-weight-bold">Factory</label>
+                            <select asp-for="FID" asp-items="Model.FactoryList" class="form-select" required></select>
+                            <span asp-validation-for="FID" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label asp-for="VendorName" class="form-label font-weight-bold">Vendor / Transporter</label>
+                            <input asp-for="VendorName" class="form-control" required />
+                            <span asp-validation-for="VendorName" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label asp-for="BillDescription" class="form-label font-weight-bold">Bill Type</label>
+                            <select asp-for="BillDescription" asp-items="Model.BillTypeList" class="form-select" required></select>
+                            <span asp-validation-for="BillDescription" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="BillNum" class="form-label font-weight-bold">Bill Number</label>
+                            <input asp-for="BillNum" class="form-control font-monospace" required />
+                            <span asp-validation-for="BillNum" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="BillDate" class="form-label font-weight-bold">Bill Date</label>
+                            <input asp-for="BillDate" type="date" class="form-control" required />
+                            <span asp-validation-for="BillDate" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-4 bg-light p-3 rounded">
+                        <div class="col-md-4">
+                            <label asp-for="TaxableAmount" class="form-label font-weight-bold">Taxable Amount (₹)</label>
+                            <input asp-for="TaxableAmount" type="number" step="0.01" class="form-control text-end" id="txtTaxable" required />
+                            <span asp-validation-for="TaxableAmount" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label asp-for="GstRate" class="form-label font-weight-bold">GST Rate (%)</label>
+                            <input asp-for="GstRate" type="number" step="0.01" class="form-control text-end" id="txtGstRate" />
+                            <span asp-validation-for="GstRate" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label asp-for="GstAmount" class="form-label font-weight-bold">GST Amount (₹)</label>
+                            <input asp-for="GstAmount" type="number" step="0.01" class="form-control text-end bg-white" id="txtGstAmount" readonly />
+                        </div>
+
+                        <div class="col-md-4">
+                            <label asp-for="ActualAmount" class="form-label font-weight-bold">Total Bill Amount (₹)</label>
+                            <input asp-for="ActualAmount" type="number" step="0.01" class="form-control text-end bg-white font-weight-bold" id="txtActualAmount" readonly />
+                        </div>
+
+                        <div class="col-md-4">
+                            <label asp-for="Deduction" class="form-label font-weight-bold">Factory Deduction (₹)</label>
+                            <input asp-for="Deduction" type="number" step="0.01" class="form-control text-end" id="txtDeduction" />
+                        </div>
+
+                        <div class="col-md-4">
+                            <label asp-for="FinalPrice" class="form-label font-weight-bold">Final Price (₹)</label>
+                            <input asp-for="FinalPrice" type="number" step="0.01" class="form-control text-end bg-white font-weight-bold" id="txtFinalPrice" readonly />
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-3">
+                            <label asp-for="LRNumber" class="form-label">LR Number</label>
+                            <input asp-for="LRNumber" class="form-control" />
+                        </div>
+                        <div class="col-md-3">
+                            <label asp-for="DispatchQuantity" class="form-label">Quantity (MT)</label>
+                            <input asp-for="DispatchQuantity" type="number" step="0.001" class="form-control text-end" />
+                        </div>
+                        <div class="col-md-3">
+                            <label asp-for="VehicleNumber" class="form-label">Vehicle Number</label>
+                            <input asp-for="VehicleNumber" class="form-control text-uppercase" />
+                        </div>
+                        <div class="col-md-3">
+                            <label asp-for="ChallanNumber" class="form-label">Challan Number</label>
+                            <input asp-for="ChallanNumber" class="form-control" />
+                        </div>
+                        <div class="col-12">
+                            <label asp-for="Remarks" class="form-label">Remarks</label>
+                            <input asp-for="Remarks" class="form-control" />
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card-footer bg-light p-3 d-flex justify-content-between align-items-center">
+                    <span class="text-muted small">Edits are logged to <code>TblManualBillAudit</code>.</span>
+                    <div>
+                        <a asp-action="Details" asp-route-id="@Model.ManualBillID" class="btn btn-secondary me-2">Cancel</a>
+                        <button type="submit" class="btn btn-primary px-4">Save Changes</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        function recalculate() {
+            var taxable = parseFloat($('#txtTaxable').val()) || 0;
+            var gstRate = parseFloat($('#txtGstRate').val()) || 0;
+            var deduction = parseFloat($('#txtDeduction').val()) || 0;
+
+            var gstAmount = Math.round((taxable * (gstRate / 100)) * 100) / 100;
+            var actualAmount = Math.round((taxable + gstAmount) * 100) / 100;
+            var finalPrice = Math.round((taxable - deduction) * 100) / 100;
+            if (finalPrice < 0) finalPrice = 0;
+
+            $('#txtGstAmount').val(gstAmount.toFixed(2));
+            $('#txtActualAmount').val(actualAmount.toFixed(2));
+            $('#txtFinalPrice').val(finalPrice.toFixed(2));
+        }
+
+        $(document).ready(function () {
+            $('#txtTaxable, #txtGstRate, #txtDeduction').on('input change', recalculate);
+        });
+    </script>
+}
+

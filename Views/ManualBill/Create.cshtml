@@ -1,0 +1,300 @@
+@model KhanLogistics.Models.ViewModel.ManualBillCreateVm
+@{
+    ViewData["Title"] = "Add New Manual Bill";
+}
+
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h2 class="h3 font-weight-bold mb-1">
+                        <span class="text-primary">➕</span> Add New Manual / Supplementary Bill
+                    </h2>
+                    <p class="text-muted mb-0">Create Supplementary, FASTag, Adjustment, or Non-Dispatch Charges independently of dispatch records.</p>
+                </div>
+                <div>
+                    <a asp-action="Index" class="btn btn-outline-secondary me-2">&larr; Back to Manual Bills</a>
+                    <a asp-controller="BillRegister" asp-action="Index" class="btn btn-outline-primary">Bill Details Register</a>
+                </div>
+            </div>
+
+            <!-- Duplicate / Ambiguous Match Alert Box (Section 5) -->
+            @if (Model.IsDuplicateBlocked || Model.IsAmbiguousMatch)
+            {
+                <div class="card mb-4 border-danger shadow-sm">
+                    <div class="card-header bg-danger text-white font-weight-bold">
+                        ⚠️ @(Model.IsDuplicateBlocked ? "DUPLICATE BILL DETECTED - CREATION BLOCKED" : "POTENTIAL DUPLICATE / AMBIGUOUS MATCH FOR REVIEW")
+                    </div>
+                    <div class="card-body">
+                        <p class="font-weight-bold text-danger mb-2">@Model.DuplicateWarningMessage</p>
+                        
+                        @if (Model.PotentialMatches.Any())
+                        {
+                            <div class="table-responsive">
+                                <table class="table table-sm table-bordered table-striped mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Source</th>
+                                            <th>Bill ID</th>
+                                            <th>Bill Number</th>
+                                            <th>Factory</th>
+                                            <th>Vendor / Party</th>
+                                            <th>Bill Date</th>
+                                            <th>Amount</th>
+                                            <th>Reason</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var m in Model.PotentialMatches)
+                                        {
+                                            <tr>
+                                                <td>
+                                                    <span class="badge @(m.Source == "Imported" ? "bg-info text-dark" : "bg-warning text-dark")">
+                                                        @m.Source
+                                                    </span>
+                                                </td>
+                                                <td>@m.BillID</td>
+                                                <td class="font-weight-bold font-monospace">@m.BillNum</td>
+                                                <td>@m.FactoryName</td>
+                                                <td>@m.VendorName</td>
+                                                <td>@m.BillDateDisplay</td>
+                                                <td class="font-weight-bold text-end">₹@m.Amount.ToString("N2")</td>
+                                                <td>@m.MatchReason</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+
+            @if (!ViewData.ModelState.IsValid && !Model.IsDuplicateBlocked && !Model.IsAmbiguousMatch)
+            {
+                <div class="alert alert-danger shadow-sm mb-4">
+                    <h6 class="font-weight-bold mb-1">Please correct the following errors:</h6>
+                    <div asp-validation-summary="All" class="text-danger small mb-0"></div>
+                </div>
+            }
+
+            <form asp-action="Create" method="post" enctype="multipart/form-data" class="card shadow-sm border-0">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl" />
+
+                <div class="card-header bg-dark text-white py-3">
+                    <h5 class="mb-0">Manual Bill Entry Form</h5>
+                </div>
+
+                <div class="card-body p-4">
+                    <!-- SECTION 1: IDENTITY & CLASSIFICATION -->
+                    <h6 class="text-uppercase text-primary font-weight-bold mb-3 border-bottom pb-2">
+                        1. Bill Classification &amp; Identity
+                    </h6>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-4">
+                            <label asp-for="FID" class="form-label font-weight-bold">
+                                Factory <span class="text-danger">*</span>
+                            </label>
+                            <select asp-for="FID" asp-items="Model.FactoryList" class="form-select" id="factorySelect" required>
+                            </select>
+                            <span asp-validation-for="FID" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label asp-for="VendorName" class="form-label font-weight-bold">
+                                Vendor / Transporter <span class="text-danger">*</span>
+                            </label>
+                            <input asp-for="VendorName" class="form-control" placeholder="KHAN TRANSPORT" required />
+                            <small class="text-muted">Defaults to KHAN TRANSPORT for all factories.</small>
+                            <span asp-validation-for="VendorName" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label asp-for="BillDescription" class="form-label font-weight-bold">
+                                Bill Type <span class="text-danger">*</span>
+                            </label>
+                            <select asp-for="BillDescription" asp-items="Model.BillTypeList" class="form-select" required>
+                            </select>
+                            <span asp-validation-for="BillDescription" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="BillNum" class="form-label font-weight-bold">
+                                Bill Number <span class="text-danger">*</span>
+                            </label>
+                            <input asp-for="BillNum" class="form-control font-monospace" placeholder="e.g. SB-2026-001, FASTAG-AUG-26..." required />
+                            <small class="text-muted">Unique per factory and vendor. Normalized automatically.</small>
+                            <span asp-validation-for="BillNum" class="text-danger small d-block"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="BillDate" class="form-label font-weight-bold">
+                                Bill Date <span class="text-danger">*</span>
+                            </label>
+                            <input asp-for="BillDate" type="date" class="form-control" required />
+                            <span asp-validation-for="BillDate" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <!-- SECTION 2: FINANCIAL ACCOUNTING -->
+                    <h6 class="text-uppercase text-primary font-weight-bold mb-3 border-bottom pb-2">
+                        2. Financial Values &amp; GST Calculations
+                    </h6>
+                    <div class="row g-3 mb-4 bg-light p-3 rounded">
+                        <div class="col-md-4">
+                            <label asp-for="TaxableAmount" class="form-label font-weight-bold">
+                                Taxable Amount (₹) <span class="text-danger">*</span>
+                            </label>
+                            <div class="input-group">
+                                <span class="input-group-text">₹</span>
+                                <input asp-for="TaxableAmount" type="number" step="0.01" min="0.01" class="form-control font-weight-bold text-end" id="txtTaxable" required />
+                            </div>
+                            <span asp-validation-for="TaxableAmount" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label asp-for="GstRate" class="form-label font-weight-bold">GST Rate (%)</label>
+                            <div class="input-group">
+                                <input asp-for="GstRate" type="number" step="0.01" min="0" max="100" class="form-control text-end" id="txtGstRate" />
+                                <span class="input-group-text">%</span>
+                            </div>
+                            <small class="text-muted">Standard rate is 18.00%. Use 0% for non-taxable charges.</small>
+                            <span asp-validation-for="GstRate" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label asp-for="GstAmount" class="form-label font-weight-bold">GST Amount (₹)</label>
+                            <div class="input-group">
+                                <span class="input-group-text">₹</span>
+                                <input asp-for="GstAmount" type="number" step="0.01" class="form-control text-end bg-white" id="txtGstAmount" readonly />
+                            </div>
+                            <small class="text-success font-weight-bold">&#10003; Auto-calculated (Taxable &times; Rate)</small>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label asp-for="ActualAmount" class="form-label font-weight-bold">
+                                Total Bill Amount (₹) <span class="text-danger">*</span>
+                            </label>
+                            <div class="input-group">
+                                <span class="input-group-text">₹</span>
+                                <input asp-for="ActualAmount" type="number" step="0.01" class="form-control font-weight-bold text-end bg-white text-primary fs-5" id="txtActualAmount" readonly required />
+                            </div>
+                            <small class="text-muted">Total invoice value (Taxable + GST)</small>
+                            <span asp-validation-for="ActualAmount" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label asp-for="Deduction" class="form-label font-weight-bold">Factory Deduction (₹)</label>
+                            <div class="input-group">
+                                <span class="input-group-text">₹</span>
+                                <input asp-for="Deduction" type="number" step="0.01" min="0" class="form-control text-end" id="txtDeduction" value="0.00" />
+                            </div>
+                            <small class="text-muted">Optional factory debit/deduction</small>
+                            <span asp-validation-for="Deduction" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label asp-for="FinalPrice" class="form-label font-weight-bold">Final Price (₹)</label>
+                            <div class="input-group">
+                                <span class="input-group-text">₹</span>
+                                <input asp-for="FinalPrice" type="number" step="0.01" class="form-control text-end bg-white font-weight-bold" id="txtFinalPrice" readonly />
+                            </div>
+                            <small class="text-muted">Taxable minus Deduction</small>
+                        </div>
+                    </div>
+
+                    <!-- SECTION 3: OPTIONAL LOGISTICS INFORMATION -->
+                    <h6 class="text-uppercase text-secondary font-weight-bold mb-3 border-bottom pb-2">
+                        3. Optional Logistics Information <small class="text-muted font-weight-normal">(All optional; bill is saveable without LR or Quantity)</small>
+                    </h6>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-3">
+                            <label asp-for="LRNumber" class="form-label">LR Number (Optional)</label>
+                            <input asp-for="LRNumber" class="form-control" placeholder="Optional LR/GR number" />
+                            <span asp-validation-for="LRNumber" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-3">
+                            <label asp-for="DispatchQuantity" class="form-label">Quantity (MT) (Optional)</label>
+                            <input asp-for="DispatchQuantity" type="number" step="0.001" min="0" class="form-control text-end" placeholder="0.000" />
+                            <span asp-validation-for="DispatchQuantity" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-3">
+                            <label asp-for="VehicleNumber" class="form-label">Vehicle Number (Optional)</label>
+                            <input asp-for="VehicleNumber" class="form-control text-uppercase" placeholder="e.g. MH-29-AB-1234" />
+                            <span asp-validation-for="VehicleNumber" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-3">
+                            <label asp-for="ChallanNumber" class="form-label">Challan Number (Optional)</label>
+                            <input asp-for="ChallanNumber" class="form-control" placeholder="Optional Challan" />
+                            <span asp-validation-for="ChallanNumber" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <!-- SECTION 4: REMARKS & ATTACHMENT -->
+                    <h6 class="text-uppercase text-secondary font-weight-bold mb-3 border-bottom pb-2">
+                        4. Supporting Documents &amp; Remarks
+                    </h6>
+                    <div class="row g-3 mb-2">
+                        <div class="col-md-6">
+                            <label asp-for="SupportingDocument" class="form-label">Supporting Document (PDF, Image, Excel)</label>
+                            <input asp-for="SupportingDocument" type="file" class="form-control" accept=".pdf,.png,.jpg,.jpeg,.xlsx,.xls" />
+                            <small class="text-muted">Optional scanned invoice, FASTag statement, or deduction advice.</small>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="Remarks" class="form-label">Remarks / Accounting Note</label>
+                            <input asp-for="Remarks" class="form-control" placeholder="Optional explanatory remarks..." />
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card-footer bg-light p-3 d-flex justify-content-between align-items-center">
+                    <div>
+                        <span class="text-muted small">
+                            🔒 Protected by server-side duplicate prevention and atomic transaction guards.
+                        </span>
+                    </div>
+                    <div>
+                        <a asp-action="Index" class="btn btn-secondary me-2">Cancel</a>
+                        <button type="submit" class="btn btn-primary font-weight-bold px-4" id="btnSave">
+                            💾 Save Manual Bill
+                        </button>
+                    </div>
+                </div>
+            </form>
+
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        function recalculate() {
+            var taxable = parseFloat($('#txtTaxable').val()) || 0;
+            var gstRate = parseFloat($('#txtGstRate').val()) || 0;
+            var deduction = parseFloat($('#txtDeduction').val()) || 0;
+
+            var gstAmount = Math.round((taxable * (gstRate / 100)) * 100) / 100;
+            var actualAmount = Math.round((taxable + gstAmount) * 100) / 100;
+            var finalPrice = Math.round((taxable - deduction) * 100) / 100;
+            if (finalPrice < 0) finalPrice = 0;
+
+            $('#txtGstAmount').val(gstAmount.toFixed(2));
+            $('#txtActualAmount').val(actualAmount.toFixed(2));
+            $('#txtFinalPrice').val(finalPrice.toFixed(2));
+        }
+
+        $(document).ready(function () {
+            $('#txtTaxable, #txtGstRate, #txtDeduction').on('input change', recalculate);
+            recalculate();
+        });
+    </script>
+}
+

@@ -324,22 +324,90 @@ public class BillController : Controller
             .Include(b => b.tblDispatches)
             .FirstOrDefaultAsync(b => b.BillID == id);
 
-        if (bill != null)
+        if (bill == null)
         {
-            // Unlink dispatches
-            if (bill.tblDispatches != null)
+            TempData["ErrorMessage"] = "The requested bill could not be found or has already been deleted.";
+            return RedirectToAction(nameof(BillView));
+        }
+
+        // 1. FINANCIAL / PAYMENT INTEGRITY GUARD (Never delete bills with confirmed payments or TDS)
+        bool hasConfirmedPayment = bill.PId.HasValue 
+            || (bill.PaymentReceived.HasValue && bill.PaymentReceived.Value > 0)
+            || (bill.Tds.HasValue && bill.Tds.Value > 0);
+
+        if (hasConfirmedPayment)
+        {
+            TempData["ErrorMessage"] = $"Cannot delete Bill '{bill.BillNum}': Payment or TDS has already been recorded for this bill (Receipt ID: {bill.PId}, Payment: ₹{bill.PaymentReceived.GetValueOrDefault():N2}, TDS: ₹{bill.Tds.GetValueOrDefault():N2}). Accounting records cannot be removed.";
+            return RedirectToAction(nameof(BillView));
+        }
+
+        // 2. TRANSACTIONAL SAFE DELETION WITH RESILIENT RETRY STRATEGY
+        var strategy = _context.Database.CreateExecutionStrategy();
+        bool success = false;
+        string? errorMessage = null;
+        int unlinkedChallanCount = 0;
+
+        await strategy.ExecuteAsync(async () =>
+        {
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+            try
             {
-                foreach (var dispatch in bill.tblDispatches)
+                // A. Preserve linked challans: unlink from BillID while keeping all dispatch details intact
+                var dispatches = await _context.TblDispatches.Where(d => d.BillID == id).ToListAsync();
+                foreach (var dispatch in dispatches)
                 {
                     dispatch.BillID = null;
-                    // We don't necessarily need to zero out prices here as the re-upload will overwrite them,
-                    // but unlinking ensures they are available for the next upload process.
                 }
-            }
+                unlinkedChallanCount = dispatches.Count;
 
-            _context.BillTables.Remove(bill);
-            await _context.SaveChangesAsync();
-            TempData["SuccessMessage"] = "Bill deleted successfully. Dispatches have been unlinked and are ready for re-upload.";
+                // B. Safely unlink from TblBillRegister (satisfies FK_TblBillRegister_BillTables)
+                // Permanent bill register assignments cannot be deleted (enforced by trigger TR_TblBillRegister_PreventDelete).
+                // Setting BillID to null frees the foreign key while preserving the permanent Book, Page, Serial, and BillNum audit record.
+                var registerAssignments = await _context.TblBillRegisters.Where(r => r.BillID == id).ToListAsync();
+                foreach (var assignment in registerAssignments)
+                {
+                    assignment.BillID = null;
+                    var auditNote = $"Bill {bill.BillNum} deleted from Bill List on {DateTime.Now:dd-MM-yyyy HH:mm}";
+                    assignment.Notes = string.IsNullOrWhiteSpace(assignment.Notes) 
+                        ? auditNote 
+                        : $"{assignment.Notes} | {auditNote}";
+                }
+
+                // C. Safely unlink from TblBillRegisterHistory (satisfies FK_TblBillRegisterHistory_BillTables)
+                var registerHistories = await _context.TblBillRegisterHistories.Where(h => h.BillID == id).ToListAsync();
+                foreach (var history in registerHistories)
+                {
+                    history.BillID = null;
+                    var auditNote = $"Bill {bill.BillNum} deleted from Bill List on {DateTime.Now:dd-MM-yyyy HH:mm}";
+                    history.Reason = string.IsNullOrWhiteSpace(history.Reason) 
+                        ? auditNote 
+                        : $"{history.Reason} | {auditNote}";
+                }
+
+                // D. Remove the Bill record from BillTables
+                _context.BillTables.Remove(bill);
+
+                // E. Persist changes and commit transaction atomically
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                success = true;
+            }
+            catch (Exception ex)
+            {
+                await transaction.RollbackAsync();
+                errorMessage = ex.Message;
+                success = false;
+            }
+        });
+
+        if (success)
+        {
+            TempData["SuccessMessage"] = $"Bill '{bill.BillNum}' was deleted successfully. {unlinkedChallanCount} linked challan(s) were preserved and returned to unbilled status.";
+        }
+        else
+        {
+            TempData["ErrorMessage"] = $"An error occurred while deleting Bill '{bill.BillNum}': {errorMessage}";
         }
 
         return RedirectToAction(nameof(BillView));

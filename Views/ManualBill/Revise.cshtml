@@ -1,0 +1,290 @@
+@model KhanLogistics.Models.ViewModel.ManualBillReviseVm
+@{
+    ViewData["Title"] = $"Revise Bill - {Model.OriginalBillNum}";
+}
+
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h2 class="h3 font-weight-bold mb-1">Update / Revise Bill</h2>
+            <p class="text-muted mb-0">
+                Revise Bill <strong class="text-primary font-monospace">@Model.OriginalBillNum</strong>.
+                The original bill will remain permanently preserved as an inactive/superseded record with complete audit history.
+            </p>
+        </div>
+        <div>
+            <a asp-action="Details" asp-route-id="@Model.OriginalManualBillID" class="btn btn-outline-secondary">&larr; Cancel &amp; Back to Details</a>
+        </div>
+    </div>
+
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <strong>⚠️ Error:</strong> @TempData["ErrorMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <form asp-action="Revise" method="post" enctype="multipart/form-data" id="reviseBillForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="OriginalManualBillID" />
+        <input type="hidden" asp-for="OriginalBillNum" />
+        <input type="hidden" asp-for="FID" />
+        <input type="hidden" asp-for="FactoryName" />
+        <input type="hidden" asp-for="VendorName" />
+        <input type="hidden" asp-for="OriginalTaxableAmount" id="origTaxable" />
+        <input type="hidden" asp-for="OriginalGstAmount" id="origGst" />
+        <input type="hidden" asp-for="OriginalActualAmount" id="origTotal" />
+
+        <div class="row g-4">
+            <!-- Left Column: Original Bill Summary (Read-Only) -->
+            <div class="col-lg-5">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-header bg-secondary text-white py-3">
+                        <h5 class="mb-0">📜 Original Bill (To be Superseded)</h5>
+                    </div>
+                    <div class="card-body p-4">
+                        <div class="alert alert-light border mb-3">
+                            <div class="row mb-2">
+                                <div class="col-sm-5 text-muted small">Bill Number:</div>
+                                <div class="col-sm-7 font-weight-bold font-monospace">@Model.OriginalBillNum</div>
+                            </div>
+                            <div class="row mb-2">
+                                <div class="col-sm-5 text-muted small">Bill Date:</div>
+                                <div class="col-sm-7">@Model.OriginalBillDateDisplay</div>
+                            </div>
+                            <div class="row mb-2">
+                                <div class="col-sm-5 text-muted small">Factory:</div>
+                                <div class="col-sm-7">@Model.FactoryName</div>
+                            </div>
+                            <div class="row mb-2">
+                                <div class="col-sm-5 text-muted small">Vendor:</div>
+                                <div class="col-sm-7">@Model.VendorName</div>
+                            </div>
+                            <div class="row mb-2">
+                                <div class="col-sm-5 text-muted small">Description:</div>
+                                <div class="col-sm-7">@Model.OriginalBillDescription</div>
+                            </div>
+                            <div class="row mb-2">
+                                <div class="col-sm-5 text-muted small">Register Page:</div>
+                                <div class="col-sm-7 text-primary small font-weight-bold">@Model.RegisterReference</div>
+                            </div>
+                            <div class="row mb-0">
+                                <div class="col-sm-5 text-muted small">Current Revision:</div>
+                                <div class="col-sm-7"><span class="badge bg-secondary">Rev-@Model.CurrentRevisionNumber</span></div>
+                            </div>
+                        </div>
+
+                        <h6 class="font-weight-bold mb-3">Original Accounting Values</h6>
+                        <table class="table table-sm table-bordered">
+                            <tbody>
+                                <tr>
+                                    <td class="text-muted">Taxable Amount</td>
+                                    <td class="text-end font-weight-bold">₹@Model.OriginalTaxableAmount.ToString("N2")</td>
+                                </tr>
+                                <tr>
+                                    <td class="text-muted">GST (@Model.OriginalGstRate.ToString("N0")%)</td>
+                                    <td class="text-end font-weight-bold">₹@Model.OriginalGstAmount.ToString("N2")</td>
+                                </tr>
+                                <tr class="table-light">
+                                    <td class="font-weight-bold">Gross Total</td>
+                                    <td class="text-end font-weight-bold text-primary fs-6">₹@Model.OriginalActualAmount.ToString("N2")</td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <div class="alert alert-warning small mb-0 mt-3">
+                            <strong>Note:</strong> Upon saving, this record will be archived as <em>Superseded</em>. It will no longer appear in pending payment reports or outstanding totals, and the register page link will transfer to the revised bill.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Revised Bill Inputs & Comparison -->
+            <div class="col-lg-7">
+                <div class="card shadow-sm border-0">
+                    <div class="card-header bg-warning text-dark py-3">
+                        <h5 class="mb-0 font-weight-bold">🔄 Revised Bill Details (New Active Version)</h5>
+                    </div>
+                    <div class="card-body p-4">
+                        <div asp-validation-summary="All" class="text-danger mb-3"></div>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label asp-for="RevisedBillDate" class="form-label font-weight-bold"></label>
+                                <input asp-for="RevisedBillDate" class="form-control" type="date" required />
+                                <span asp-validation-for="RevisedBillDate" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label asp-for="RevisedBillDescription" class="form-label font-weight-bold"></label>
+                                <select asp-for="RevisedBillDescription" asp-items="Model.BillTypeList" class="form-select" id="billTypeSelect" required></select>
+                                <span asp-validation-for="RevisedBillDescription" class="text-danger small"></span>
+                            </div>
+                        </div>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-4">
+                                <label asp-for="RevisedTaxableAmount" class="form-label font-weight-bold"></label>
+                                <div class="input-group">
+                                    <span class="input-group-text">₹</span>
+                                    <input asp-for="RevisedTaxableAmount" class="form-control" type="number" step="0.01" id="revTaxable" required />
+                                </div>
+                                <span asp-validation-for="RevisedTaxableAmount" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label asp-for="RevisedGstRate" class="form-label font-weight-bold"></label>
+                                <div class="input-group">
+                                    <input asp-for="RevisedGstRate" class="form-control" type="number" step="0.01" id="revGstRate" value="18.00" />
+                                    <span class="input-group-text">%</span>
+                                </div>
+                                <span asp-validation-for="RevisedGstRate" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label asp-for="RevisedGstAmount" class="form-label font-weight-bold"></label>
+                                <div class="input-group">
+                                    <span class="input-group-text">₹</span>
+                                    <input asp-for="RevisedGstAmount" class="form-control" type="number" step="0.01" id="revGstAmount" />
+                                </div>
+                                <span asp-validation-for="RevisedGstAmount" class="text-danger small"></span>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="RevisedActualAmount" class="form-label font-weight-bold"></label>
+                            <div class="input-group input-group-lg">
+                                <span class="input-group-text font-weight-bold">₹</span>
+                                <input asp-for="RevisedActualAmount" class="form-control font-weight-bold text-success fs-5" type="number" step="0.01" id="revTotal" required />
+                            </div>
+                            <span asp-validation-for="RevisedActualAmount" class="text-danger small"></span>
+                            <div class="form-text small">Automatically calculated from Taxable Amount + GST Amount.</div>
+                        </div>
+
+                        <!-- Live Revision Comparison Preview Card -->
+                        <div class="card bg-light border mb-4">
+                            <div class="card-header bg-light py-2">
+                                <span class="font-weight-bold small text-uppercase">🔍 Financial Variance Preview (Revised vs Original)</span>
+                            </div>
+                            <div class="card-body p-3">
+                                <div class="row text-center">
+                                    <div class="col-4">
+                                        <div class="text-muted small">Taxable Variance</div>
+                                        <div class="font-weight-bold" id="deltaTaxable">₹0.00</div>
+                                    </div>
+                                    <div class="col-4">
+                                        <div class="text-muted small">GST Variance</div>
+                                        <div class="font-weight-bold" id="deltaGst">₹0.00</div>
+                                    </div>
+                                    <div class="col-4">
+                                        <div class="text-muted small">Total Difference</div>
+                                        <div class="font-weight-bold fs-6" id="deltaTotal">₹0.00</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="RevisionReason" class="form-label font-weight-bold">
+                                Reason for Revision <span class="text-danger">*</span>
+                            </label>
+                            <textarea asp-for="RevisionReason" class="form-control" rows="2" placeholder="e.g., Revised toll calculation per UltraTech audit Aug-26; updated GST &amp; taxable amount per revised PDF" required></textarea>
+                            <span asp-validation-for="RevisionReason" class="text-danger small"></span>
+                            <div class="form-text small">This reason will be permanently recorded in the revision audit trail and register history.</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="RevisedPdfFile" class="form-label font-weight-bold">Upload Revised Bill PDF</label>
+                            <input asp-for="RevisedPdfFile" class="form-control" type="file" accept=".pdf" />
+                            <span asp-validation-for="RevisedPdfFile" class="text-danger small"></span>
+                            <div class="form-text small">Attach the revised signed PDF document for permanent audit attachment.</div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label asp-for="Remarks" class="form-label font-weight-bold">Remarks (Optional)</label>
+                            <textarea asp-for="Remarks" class="form-control" rows="2" placeholder="Optional notes..."></textarea>
+                            <span asp-validation-for="Remarks" class="text-danger small"></span>
+                        </div>
+
+                        <div class="form-check mb-4 p-3 bg-light rounded border">
+                            <input class="form-check-input ms-0 me-2" type="checkbox" id="confirmCheckbox" required />
+                            <label class="form-check-label font-weight-bold" for="confirmCheckbox">
+                                I confirm that I have reviewed the revised figures, verified that the original bill is unpaid, and authorize replacing the active bill with this revised version.
+                            </label>
+                        </div>
+
+                        <div class="d-flex justify-content-end gap-2">
+                            <a asp-action="Details" asp-route-id="@Model.OriginalManualBillID" class="btn btn-outline-secondary">Cancel</a>
+                            <button type="submit" class="btn btn-warning font-weight-bold px-4 shadow-sm" id="btnSubmitRevision">
+                                🔄 Confirm &amp; Save Revision
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        const origTaxable = parseFloat(document.getElementById("origTaxable").value) || 0;
+        const origGst = parseFloat(document.getElementById("origGst").value) || 0;
+        const origTotal = parseFloat(document.getElementById("origTotal").value) || 0;
+
+        const revTaxableInput = document.getElementById("revTaxable");
+        const revGstRateInput = document.getElementById("revGstRate");
+        const revGstAmountInput = document.getElementById("revGstAmount");
+        const revTotalInput = document.getElementById("revTotal");
+
+        const deltaTaxable = document.getElementById("deltaTaxable");
+        const deltaGst = document.getElementById("deltaGst");
+        const deltaTotal = document.getElementById("deltaTotal");
+
+        function updateCalculations(recalcGst = true) {
+            const tax = parseFloat(revTaxableInput.value) || 0;
+            const rate = parseFloat(revGstRateInput.value) || 0;
+            let gst = parseFloat(revGstAmountInput.value) || 0;
+
+            if (recalcGst) {
+                gst = Math.round((tax * rate) / 100 * 100) / 100;
+                revGstAmountInput.value = gst.toFixed(2);
+            }
+
+            const total = Math.round((tax + gst) * 100) / 100;
+            revTotalInput.value = total.toFixed(2);
+
+            // Variance Calculations
+            const dTax = tax - origTaxable;
+            const dGst = gst - origGst;
+            const dTot = total - origTotal;
+
+            formatVariance(deltaTaxable, dTax);
+            formatVariance(deltaGst, dGst);
+            formatVariance(deltaTotal, dTot);
+        }
+
+        function formatVariance(elem, diff) {
+            const sign = diff > 0 ? "+" : (diff < 0 ? "-" : "");
+            const absVal = Math.abs(diff).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            elem.textContent = `${sign}₹${absVal}`;
+            if (diff > 0) {
+                elem.className = "font-weight-bold text-success";
+            } else if (diff < 0) {
+                elem.className = "font-weight-bold text-danger";
+            } else {
+                elem.className = "font-weight-bold text-muted";
+            }
+        }
+
+        revTaxableInput.addEventListener("input", () => updateCalculations(true));
+        revGstRateInput.addEventListener("input", () => updateCalculations(true));
+        revGstAmountInput.addEventListener("input", () => updateCalculations(false));
+
+        // Initial preview calculation
+        updateCalculations(false);
+    });
+</script>
+}

@@ -1,0 +1,285 @@
+@model List<KhanLogistics.Models.ViewModel.ManualBillDetailsVm>
+@{
+    ViewData["Title"] = "Manual / Supplementary Bills";
+}
+
+<div class="container-fluid py-3 px-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h2 class="h3 font-weight-bold mb-1">Manual / Supplementary Bills</h2>
+            <p class="text-muted mb-0">Manage Supplementary, FASTag, Adjustment, and Non-Dispatch Bills across all factories.</p>
+        </div>
+        <div>
+            <a asp-action="Create" class="btn btn-primary font-weight-bold shadow-sm">
+                ➕ Add New Bill
+            </a>
+            <a asp-action="UploadPayment" class="btn btn-outline-success font-weight-bold shadow-sm ms-2">
+                💳 Record / Upload Payment
+            </a>
+            <a asp-action="RecordGst" class="btn btn-outline-primary font-weight-bold shadow-sm ms-2">
+                🏛️ Record GST Received
+            </a>
+            <a asp-controller="BillRegister" asp-action="Index" class="btn btn-outline-secondary ms-2">
+                📖 Bill Details Register
+            </a>
+        </div>
+    </div>
+
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <strong>&#10003; Success:</strong> @TempData["SuccessMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <strong>⚠️ Error:</strong> @TempData["ErrorMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- Financial KPI Summary Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card border-primary shadow-sm text-center">
+                <div class="card-body py-3">
+                    <div class="text-muted small font-weight-bold text-uppercase">Total Manual Bills</div>
+                    <div class="fs-4 font-weight-bold text-primary">@Model.Count</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-info shadow-sm text-center">
+                <div class="card-body py-3">
+                    <div class="text-muted small font-weight-bold text-uppercase">Total Actual Value</div>
+                    <div class="fs-4 font-weight-bold text-info">₹@Model.Sum(m => m.ActualAmount).ToString("N2")</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-success shadow-sm text-center">
+                <div class="card-body py-3">
+                    <div class="text-muted small font-weight-bold text-uppercase">Total Payments Received</div>
+                    <div class="fs-4 font-weight-bold text-success">₹@Model.Sum(m => m.TotalReceived).ToString("N2")</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-warning shadow-sm text-center">
+                <div class="card-body py-3">
+                    <div class="text-muted small font-weight-bold text-uppercase">Outstanding Balance</div>
+                    <div class="fs-4 font-weight-bold text-warning">₹@Model.Sum(m => m.RemainingBalance).ToString("N2")</div>
+                    <div class="small text-muted" style="font-size: 11px;">
+                        TDS Credited: ₹@Model.Sum(m => m.TotalTds).ToString("N0") &bull; GST Pending: ₹@Model.Sum(m => m.GstPendingAmount).ToString("N0")
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filter Card -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-body py-3">
+            <form method="get" asp-action="Index" class="row g-2 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label small font-weight-bold">Factory</label>
+                    <select name="fid" class="form-select form-select-sm" asp-items="ViewBag.Factories">
+                        <option value="">-- All Factories --</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small font-weight-bold">Bill Type</label>
+                    <select name="billType" class="form-select form-select-sm">
+                        <option value="">-- All Types --</option>
+                        <option value="Supplementary Bill" selected="@(ViewBag.SelectedBillType == "Supplementary Bill")">Supplementary Bill</option>
+                        <option value="FASTag Bill" selected="@(ViewBag.SelectedBillType == "FASTag Bill")">FASTag Bill</option>
+                        <option value="Adjustment Bill" selected="@(ViewBag.SelectedBillType == "Adjustment Bill")">Adjustment Bill</option>
+                        <option value="Other Non-Dispatch Charges" selected="@(ViewBag.SelectedBillType == "Other Non-Dispatch Charges")">Other Non-Dispatch Charges</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small font-weight-bold">Month</label>
+                    <select name="month" class="form-select form-select-sm">
+                        <option value="">-- All Months --</option>
+                        @for (int m = 1; m <= 12; m++)
+                        {
+                            <option value="@m" selected="@(ViewBag.SelectedMonth == m)">
+                                @System.Globalization.DateTimeFormatInfo.CurrentInfo.GetMonthName(m)
+                            </option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small font-weight-bold">Year</label>
+                    <select name="year" class="form-select form-select-sm">
+                        <option value="">-- All Years --</option>
+                        @for (int y = 2024; y <= 2028; y++)
+                        {
+                            <option value="@y" selected="@(ViewBag.SelectedYear == y)">@y</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small font-weight-bold">Search</label>
+                    <input type="text" name="search" class="form-control form-control-sm" value="@ViewBag.Search" placeholder="Bill No / Vendor..." />
+                </div>
+                <div class="col-md-2">
+                    <div class="form-check form-switch pt-3">
+                        <input class="form-check-input" type="checkbox" name="showSuperseded" value="true" id="chkShowSuperseded" @(ViewBag.ShowSuperseded == true ? "checked" : "") onchange="this.form.submit()">
+                        <label class="form-check-label small font-weight-bold" for="chkShowSuperseded">Show Superseded</label>
+                    </div>
+                </div>
+                <div class="col-md-1">
+                    <button type="submit" class="btn btn-primary btn-sm w-100">Filter</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Bills Table -->
+    <div class="card shadow-sm border-0">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover table-striped align-middle mb-0">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Bill Number</th>
+                            <th>Bill Type</th>
+                            <th>Factory</th>
+                            <th>Vendor / Transporter</th>
+                            <th class="text-center">Bill Date</th>
+                            <th class="text-end">Taxable</th>
+                            <th class="text-end">GST</th>
+                            <th class="text-end">Actual Amount</th>
+                            <th class="text-end">Received</th>
+                            <th class="text-end">Balance</th>
+                            <th class="text-center">GST Recvd</th>
+                            <th class="text-center">Register Page</th>
+                            <th class="text-center">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!Model.Any())
+                        {
+                            <tr>
+                                <td colspan="12" class="text-center py-5 text-muted">
+                                    <h5>No manual bills found.</h5>
+                                    <p class="mb-3">Click <strong>Add New Bill</strong> above to create your first Supplementary, FASTag, or Adjustment bill.</p>
+                                    <a asp-action="Create" class="btn btn-primary btn-sm">➕ Add New Bill</a>
+                                </td>
+                            </tr>
+                        }
+                        @foreach (var item in Model)
+                        {
+                            <tr>
+                                <td>
+                                    <a asp-action="Details" asp-route-id="@item.ManualBillID" class="font-weight-bold font-monospace text-decoration-none">
+                                        @item.BillNum
+                                    </a>
+                                    @if (item.IsSuperseded)
+                                    {
+                                        <div><span class="badge bg-warning text-dark small" style="font-size: 10px;">SUPERSEDED (Rev-@item.RevisionNumber)</span></div>
+                                    }
+                                    else if (item.RevisionNumber > 0)
+                                    {
+                                        <div><span class="badge bg-info text-dark small" style="font-size: 10px;">REV-@item.RevisionNumber</span></div>
+                                    }
+                                    @if (!string.IsNullOrEmpty(item.LRNumber))
+                                    {
+                                        <div class="text-muted small">LR: @item.LRNumber</div>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="badge @(item.BillDescription.Contains("FASTag") ? "bg-info text-dark" : item.BillDescription.Contains("Supplementary") ? "bg-primary" : "bg-secondary")">
+                                        @item.BillDescription
+                                    </span>
+                                </td>
+                                <td>@item.FactoryName</td>
+                                <td>@item.VendorName</td>
+                                <td class="text-center font-monospace small">@item.BillDateDisplay</td>
+                                <td class="text-end font-monospace">₹@item.TaxableAmount.ToString("N2")</td>
+                                <td class="text-end font-monospace">₹@item.GstAmount.ToString("N2")</td>
+                                <td class="text-end font-monospace font-weight-bold">₹@item.ActualAmount.ToString("N2")</td>
+                                <td class="text-end font-monospace text-success">
+                                    @(item.TotalReceived > 0 ? "₹" + item.TotalReceived.ToString("N2") : "-")
+                                    @if (item.TotalTds > 0)
+                                    {
+                                        <div class="small text-muted" style="font-size: 11px;" title="TDS Deducted & Credited">+ TDS ₹@item.TotalTds.ToString("N2")</div>
+                                    }
+                                </td>
+                                <td class="text-end font-monospace font-weight-bold">
+                                    @if (item.IsFullyPaid)
+                                    {
+                                        <span class="badge bg-success font-monospace" style="font-size: 12px;">PAID</span>
+                                    }
+                                    else if (item.IsFreightPaidGstPending)
+                                    {
+                                        <div class="text-warning font-weight-bold">₹@item.RemainingBalance.ToString("N2")</div>
+                                        <span class="badge bg-warning bg-opacity-75 text-dark font-monospace" style="font-size: 10px;" title="Freight 100% Settled. GST Pending: ₹@item.GstPendingAmount.ToString("N2")">GST Pending</span>
+                                    }
+                                    else
+                                    {
+                                        <div class="text-danger font-weight-bold">₹@item.RemainingBalance.ToString("N2")</div>
+                                        @if (item.GstPendingAmount > 0 && item.FreightBalance > 0)
+                                        {
+                                            <div class="small text-muted" style="font-size: 10px;">(Fr: ₹@item.FreightBalance.ToString("N0") + GST)</div>
+                                        }
+                                    }
+                                </td>
+                                <td class="text-center font-monospace small">
+                                    @if (item.HasGstReceived)
+                                    {
+                                        <span class="badge bg-success bg-opacity-75 font-monospace" title="GST Settled">@item.GstDateDisplay</span>
+                                    }
+                                    else if (item.GstAmount > 0)
+                                    {
+                                        <span class="badge bg-light text-danger border border-danger font-monospace" style="font-size: 10px;" title="GST Awaiting Receipt">Pending ₹@item.GstPendingAmount.ToString("N2")</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">-</span>
+                                    }
+                                </td>
+                                <td class="text-center">
+                                    @if (item.IsRegistered && item.RegisteredPageNumber.HasValue)
+                                    {
+                                        <span class="badge bg-secondary font-monospace" style="font-size: 13px;">
+                                            Page @item.RegisteredPageNumber.Value
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-light text-muted border">Pending</span>
+                                    }
+                                </td>
+                                <td class="text-center text-nowrap">
+                                    <a asp-action="Details" asp-route-id="@item.ManualBillID" class="btn btn-sm btn-outline-info py-0 px-2" title="View Details">
+                                        Details
+                                    </a>
+                                    @if (!item.IsSuperseded)
+                                    {
+                                        <a asp-action="Revise" asp-route-id="@item.ManualBillID" class="btn btn-sm btn-outline-warning py-0 px-2" title="Revise Bill">
+                                            Revise
+                                        </a>
+                                        <a asp-action="AddPayment" asp-route-id="@item.ManualBillID" class="btn btn-sm btn-outline-success py-0 px-2" title="Record Payment">
+                                            + Payment
+                                        </a>
+                                        @if (!item.IsLocked)
+                                        {
+                                            <a asp-action="Edit" asp-route-id="@item.ManualBillID" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Edit Bill">
+                                                Edit
+                                            </a>
+                                        }
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+

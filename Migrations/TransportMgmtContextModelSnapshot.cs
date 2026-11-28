@@ -109,6 +109,9 @@ namespace KhanLogistics.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("DispId"), 1L, 1);
 
+                    b.Property<double?>("Advance")
+                        .HasColumnType("float");
+
                     b.Property<int?>("BillID")
                         .HasColumnType("int");
 
@@ -147,6 +150,9 @@ namespace KhanLogistics.Migrations
 
                     b.Property<int?>("Shortage")
                         .HasColumnType("int");
+
+                    b.Property<string>("ShortageType")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<double?>("TotalValue")
                         .HasColumnType("float");
@@ -503,29 +509,25 @@ namespace KhanLogistics.Migrations
                     b.Property<double?>("ActualAmount")
                         .HasColumnType("float");
 
-                    b.Property<DateTime>("BillDate")
+                    b.Property<DateTime?>("BillDate")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("BillNum")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<double?>("BillQty")
                         .HasColumnType("float");
 
                     b.Property<string>("BillType")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("DispatchMonth")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<int>("FactoryId")
+                    b.Property<int?>("FactoryId")
                         .HasColumnType("int");
 
                     b.Property<string>("FactoryName")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<double?>("FinalPrice")

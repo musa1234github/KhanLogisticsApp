@@ -18,6 +18,7 @@ namespace KhanLogistics.Models
         public double? ActualAmount { get; set; }
         public double? Tds { get; set; }
         public double? Gst { get; set; }
+        public double? EarlyBankFeeDiscount { get; set; }
         public string? PartyName { get; set; }
         //public string? Lr { get; set; }
         //public string? DeliveryNum { get; set; }

@@ -93,10 +93,12 @@
     <thead>
         <tr>
             <th>Challan No.</th>
+            <th>LR No.</th>
             <th>Ex. No.</th>
             <th>Dispatch Date</th>
             <th>Vehicle No.</th>
             <th>Qty.</th>
+            <th>Advance</th>
             <th>Destination</th>
             <th>Action</th>
         </tr>
@@ -108,10 +110,12 @@
             {
                 <tr>
                     <td>@item.ChallanNo</td>
+                    <td>@item.Lr</td>
                     <td>@item.ExNo</td>
                     <td>@(item.DispatchDate != DateTime.MinValue ? item.DispatchDate.ToString("dd-MM-yyyy") : "")</td>
                     <td>@item.VehicleNo</td>
                     <td>@item.DispatchQuantity</td>
+                    <td>@(item.Advance.HasValue ? item.Advance.Value.ToString("0.##") : "")</td>
                     <td>@item.Destination</td>
                     <td>
                         <a href="@Url.Action("EditDispatch", "Report", new { id = item.DispId })" class="btn btn-sm btn-primary">

@@ -45,6 +45,17 @@
                 </button>
                 <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
                     <ul class="navbar-nav flex-grow-1 justify-content-center">
+                        <!-- Accounts & Registers Menu -->
+                        <li class="nav-item has-children">
+                            <a class="nav-link text-light" href="#" style="font-weight: 600;">Accounts &amp; Registers</a>
+                            <ul class="tree-menu collapse">
+                                <li><a class="nav-link text-light" asp-area="" asp-controller="BillRegister" asp-action="Print">Bill Details Register</a></li>
+                                <li><a class="nav-link text-light" asp-area="" asp-controller="PaymentRegister" asp-action="Index">Payment Details Register</a></li>
+                                <li><a class="nav-link text-light" asp-area="" asp-controller="BillRegister" asp-action="Index">Register Page Mapping</a></li>
+                                <li><a class="nav-link text-light" asp-area="" asp-controller="ManualBill" asp-action="Index">Manual Bills</a></li>
+                                <li><a class="nav-link text-light text-warning font-weight-bold" asp-area="" asp-controller="ManualBill" asp-action="Create">➕ Add New Bill</a></li>
+                            </ul>
+                        </li>
                         <!-- Main Menu Grouped with Submenus -->
                         <li class="nav-item has-children">
                             <a class="nav-link text-light" href="#">Reports</a>
@@ -77,7 +88,10 @@
                             <a class="nav-link text-light" asp-area="" asp-controller="Vehicle" asp-action="ShowVehicle">Vehicle</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link text-light" asp-area="" asp-controller="Dispatch" asp-action="ShowDispatch">Short</a>
+                            <a class="nav-link text-light" asp-area="" asp-controller="Dispatch" asp-action="ShowDispatch">Shortage</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link text-light" asp-area="" asp-controller="Dispatch" asp-action="UploadShortage">Upload Shortage</a>
                         </li>
                         <li class="nav-item">
                             <a class="nav-link text-light" asp-area="" asp-controller="Dispatch" asp-action="UploadDispatch">Upload Dispatch</a>

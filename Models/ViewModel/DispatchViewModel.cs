@@ -16,6 +16,7 @@ namespace KhanLogistics.Models.ViewModel
             public string? ChallanNo { get; set; }
             public int? FID { get; set; }
             public int? Shortage { get; set; }
+            public string? ShortageType { get; set; }
             public string? VehicleNo { get; set; }
             public string? PartyName { get; set; }
             public string? Lr { get; set; }
@@ -24,6 +25,7 @@ namespace KhanLogistics.Models.ViewModel
             public IEnumerable<SelectListItem> factory { get; set; } = null!;
             public bool? IsReceived { get; set; }
             public string? ExNo { get; set; }
+            public double? Advance { get; set; }
 
     }
         public partial class DispatchVm

@@ -1,0 +1,170 @@
+@model KhanLogistics.Models.ViewModel.PaymentAdviceListVm
+@{
+    ViewData["Title"] = "Payment Advices - " + Model.FactoryName;
+}
+
+<div class="container-fluid" style="padding: 20px;">
+    <!-- Top Action Bar -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h2 class="mb-0">Payment Advice Previews</h2>
+            <small class="text-muted">Khan Logistics &bull; Individual Payment Advice Reports with Physical Register Page Integration</small>
+        </div>
+        <div>
+            @if (Model.Advices.Any())
+            {
+                <a asp-action="PrintAllAdvices" asp-route-startDate="@ViewBag.StartDate" asp-route-endDate="@ViewBag.EndDate" asp-route-fid="@ViewBag.SelectedFID" asp-route-volume="@ViewBag.SelectedVolume"
+                   class="btn btn-primary font-weight-bold me-2" target="_blank" id="btnPrintAllAdvices"
+                   onclick="if (@Model.Advices.Count >= 30) return confirm('You are about to generate a consolidated printout of @Model.Advices.Count individual payment advice reports. Proceed?');">
+                    &#128438; Print All Detailed Payment Advices (@Model.Advices.Count)
+                </a>
+            }
+            <a asp-action="ExportAdvicesToExcel" asp-route-startDate="@ViewBag.StartDate" asp-route-endDate="@ViewBag.EndDate" asp-route-fid="@ViewBag.SelectedFID" asp-route-volume="@ViewBag.SelectedVolume"
+               class="btn btn-success font-weight-bold me-2">
+                &#128202; Export Payment Advices to Excel
+            </a>
+            <a asp-action="Index" asp-route-startDate="@ViewBag.StartDate" asp-route-endDate="@ViewBag.EndDate" asp-route-fid="@ViewBag.SelectedFID" asp-route-volume="@ViewBag.SelectedVolume"
+               class="btn btn-secondary">
+                &larr; Back to Payment Details Register
+            </a>
+        </div>
+    </div>
+
+    <!-- Filter Card -->
+    <div class="card mb-3 shadow-sm no-print">
+        <div class="card-body">
+            <form method="get" asp-action="Advices" class="row g-3 align-items-end">
+                <div class="col-md-2">
+                    <label class="form-label font-weight-bold">Start Date</label>
+                    <input type="date" name="startDate" class="form-control" value="@ViewBag.StartDate" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label font-weight-bold">End Date</label>
+                    <input type="date" name="endDate" class="form-control" value="@ViewBag.EndDate" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label font-weight-bold">Factory</label>
+                    <select name="fid" class="form-select" asp-items="ViewBag.Factories">
+                        <option value="">-- All Factories --</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label font-weight-bold">Register Volume</label>
+                    <select name="volume" class="form-select" asp-items="ViewBag.Volumes"></select>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary w-100">&#128269; Filter Advices</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- KPI Summary Row -->
+    <div class="row g-3 mb-3">
+        <div class="col-md-3">
+            <div class="card bg-light border-primary shadow-sm text-center p-3">
+                <small class="text-muted text-uppercase font-weight-bold">Total Payment Advices</small>
+                <h3 class="mb-0 text-primary font-weight-bold">@Model.Advices.Count</h3>
+                <small class="text-muted">@Model.GrandTotalBills Associated Bills</small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-light border-info shadow-sm text-center p-3">
+                <small class="text-muted text-uppercase font-weight-bold">Gross Bill Amount</small>
+                <h3 class="mb-0 text-info font-weight-bold">₹@Model.GrandTotalAmount.ToString("N2")</h3>
+                <small class="text-muted">TDS: ₹@Model.GrandTotalTds.ToString("N2")</small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-light border-danger shadow-sm text-center p-3">
+                <small class="text-muted text-uppercase font-weight-bold">Total Deductions (Shortage)</small>
+                <h3 class="mb-0 text-danger font-weight-bold">₹@Model.GrandTotalDeduction.ToString("N2")</h3>
+                <small class="text-muted">GST: ₹@Model.GrandTotalGst.ToString("N2")</small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-light border-success shadow-sm text-center p-3">
+                <small class="text-muted text-uppercase font-weight-bold">Net Payment Received</small>
+                <h3 class="mb-0 text-success font-weight-bold">₹@Model.GrandTotalAfterDed.ToString("N2")</h3>
+                <small class="text-muted">Settled via Banking Advice</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- Advices Listing Card -->
+    <div class="card shadow">
+        <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-3">
+            <h5 class="mb-0 font-weight-bold">
+                &#128196; @Model.FactoryName.ToUpper() &mdash; INDIVIDUAL PAYMENT ADVICES (@Model.Advices.Count)
+                <span class="badge bg-secondary ms-2">@Model.VolumeFilterLabel</span>
+            </h5>
+            <span class="badge bg-primary">One Row = One Payment Advice</span>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-bordered table-hover mb-0 text-center align-middle" id="tblAdvices">
+                    <thead class="table-secondary">
+                        <tr style="font-size: 13px;">
+                            <th style="width: 10%;">PAYMENT DATE</th>
+                            <th style="width: 14%;">ADVICE REFERENCE</th>
+                            <th style="width: 10%;">FACTORY</th>
+                            <th style="width: 18%;">REGISTER PAGE</th>
+                            <th style="width: 6%;">BILLS</th>
+                            <th style="width: 11%;" class="text-end">GROSS AMOUNT</th>
+                            <th style="width: 10%;" class="text-end">RECEIVED</th>
+                            <th style="width: 11%;" class="text-end">NET RECEIVED</th>
+                            <th style="width: 10%;">ACTION</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!Model.Advices.Any())
+                        {
+                            <tr>
+                                <td colspan="9" class="py-4 text-muted">No payment advice records found for the selected filter.</td>
+                            </tr>
+                        }
+                        @foreach (var adv in Model.Advices)
+                        {
+                            <tr>
+                                <td class="font-weight-bold">@adv.PaymentDateDisplay</td>
+                                <td class="font-monospace text-primary font-weight-bold">@adv.AdviceReference</td>
+                                <td><span class="badge bg-light text-dark border">@adv.FactoryName</span></td>
+                                <td>
+                                    @if (adv.PhysicalPages == "Pending")
+                                    {
+                                        <span class="badge bg-warning text-dark">Pending</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-dark font-monospace" style="font-size: 12px;">@adv.PhysicalPages</span>
+                                    }
+                                </td>
+                                <td><span class="badge rounded-pill bg-info text-dark">@adv.TotalBills</span></td>
+                                <td class="text-end pe-3 font-weight-bold">₹@adv.TotalAmount.ToString("N2")</td>
+                                <td class="text-end pe-3 text-secondary">₹@adv.TotalReceived.ToString("N2")</td>
+                                <td class="text-end pe-3 text-success font-weight-bold">₹@adv.AfterDed.ToString("N2")</td>
+                                <td>
+                                    <a asp-action="AdvicePreview" asp-route-id="@adv.PId" asp-route-volume="@ViewBag.SelectedVolume"
+                                       class="btn btn-sm btn-primary font-weight-bold px-3">
+                                        &#128065; View / Print
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot class="table-secondary font-weight-bold">
+                        <tr style="border-top: 2px solid #000; font-size: 13px;">
+                            <td colspan="4" class="text-end pe-3">GRAND TOTAL:</td>
+                            <td>@Model.GrandTotalBills</td>
+                            <td class="text-end pe-3">₹@Model.GrandTotalAmount.ToString("N2")</td>
+                            <td class="text-end pe-3">₹@Model.GrandTotalReceived.ToString("N2")</td>
+                            <td class="text-end pe-3 text-success">₹@Model.GrandTotalAfterDed.ToString("N2")</td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+

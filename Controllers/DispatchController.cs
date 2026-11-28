@@ -89,12 +89,18 @@ namespace KhanLogistics.Controllers
                         DataTable dt = result.Tables[0];
                         
                         // --- DYNAMIC COLUMN MAPPING ---
-                        int colChallan = -1, colDate = -1, colQty = -1, colVehicle = -1, colParty = -1, colDest = -1, colExNo = -1, colUnitPrice = -1;
+                        int colChallan = -1, colLr = -1, colDate = -1, colQty = -1, colVehicle = -1, colParty = -1, colDest = -1, colExNo = -1, colUnitPrice = -1;
+                        bool isStrongChallan = false, isWeakChallan = false;
                         int headerRowIndex = -1;
                         Dictionary<string, string> mappedCols = new Dictionary<string, string>();
 
+                        string normFactory = currentFactoryName.Replace(" ", "").ToUpper();
+                        bool isUltraTech = normFactory.Contains("ULTRATECH");
+                        bool isManikgarh = normFactory.Contains("MANIGAR") || normFactory.Contains("MANIKGARH");
+                        bool isJsw = normFactory.Contains("JSW");
+
                         // Keywords matching the logic
-                        string[] keywords = { "CHALLAN", "LR", "VEHICLE", "TRUCK", "DISPATCH", "SOLD", "QTY", "QUANTITY", "WT", "DEST", "DELIVERY", "INV", "BILL", "SHIPMENT", "ROUTE", "CITY", "EXNO" };
+                        string[] keywords = { "CHALLAN", "LR", "VEHICLE", "TRUCK", "DISPATCH", "SOLD", "QTY", "QUANTITY", "WT", "DEST", "DELIVERY", "INV", "BILL", "SHIPMENT", "ROUTE", "CITY", "EXNO", "PGI", "DI" };
 
                         // Scan first 50 rows for header
                         for (int r = 0; r < Math.Min(dt.Rows.Count, 50); r++)
@@ -112,32 +118,52 @@ namespace KhanLogistics.Controllers
                                 for (int c = 0; c < dt.Columns.Count; c++)
                                 {
                                     string rawH = dt.Rows[r][c]?.ToString() ?? "";
-                                    string h = rawH.ToUpper().Replace(" ", "").Replace(".", "").Replace("-", "").Replace("_", "").Replace("#", "").Replace("\n", "").Replace("\r", "");
+                                    string h = rawH.ToUpper().Replace(" ", "").Replace(".", "").Replace("-", "").Replace("_", "").Replace("#", "").Replace("(", "").Replace(")", "").Replace("\n", "").Replace("\r", "");
                                     if (string.IsNullOrEmpty(h)) continue;
 
-                                    // --- CHALLAN PRIORITY ---
-                                    bool isStrongChallan = h == "CHALLAN" || h == "CHALLANNO" || h == "DELIVERYNO" || h == "DINO" || h == "LRNO" || h == "SHIPMENTNO" || h == "INVOICENO" || h == "INTERNALNO";
-                                    bool isWeakChallan = h.Contains("CHALLAN") || h.Contains("DELIVERY") || h == "DI" || h.Contains("LR") || h.Contains("SHIPMENT") || h.Contains("INV") || h.Contains("BILL") || h.Contains("DOC") || h.Contains("GR") || h.Contains("DC") || h.Contains("DN") || h.Contains("DO") || h.Contains("INTERNAL");
+                                    // --- 1. LR NUMBER (Universal: LR No, LR, LR Number — LR is NEVER a Challan) ---
+                                    if ((h == "LRNO" || h == "LR" || h == "LRNUMBER" || (h.StartsWith("LR") && !h.Contains("ALL") && !h.Contains("LORRY"))) && colLr == -1)
+                                    {
+                                        colLr = c;
+                                        mappedCols["Lr"] = $"Lr='{rawH}'(Col {c+1})";
+                                    }
 
-                                    if (isWeakChallan && !h.Contains("DATE")) 
-                                    { 
-                                        if (colChallan == -1 || isStrongChallan)
+                                    // --- 2. CHALLAN / DI NUMBER ---
+                                    if (!h.Contains("LR") && !h.Contains("DATE"))
+                                    {
+                                        if (isUltraTech)
                                         {
-                                            colChallan = c; 
+                                            // Delivery No / DI No maps to ChallanNo
+                                            isStrongChallan = h == "DINO" || h == "DELIVERYNO" || h == "CHALLANNO" || h == "SHIPMENTNO" || h == "DI";
+                                            isWeakChallan = h.Contains("DELIVERY") || h.Contains("CHALLAN") || h.Contains("SHIPMENT");
+                                        }
+                                        else if (isManikgarh)
+                                        {
+                                            isStrongChallan = h == "DELIVERYNO" || h == "CHALLANNO";
+                                            isWeakChallan = h.Contains("CHALLAN") || h.Contains("DELIVERY") || h == "DINO";
+                                        }
+                                        else if (isJsw)
+                                        {
+                                            isStrongChallan = h == "INTERNALNO" || h == "DELIVERYNO";
+                                            isWeakChallan = h.Contains("INTERNAL") || h.Contains("DELIVERY") || h.Contains("CHALLAN");
+                                        }
+                                        else
+                                        {
+                                            isStrongChallan = h == "CHALLAN" || h == "CHALLANNO" || h == "DELIVERYNO" || h == "DINO" || h == "SHIPMENTNO" || h == "INVOICENO" || h == "INTERNALNO";
+                                            isWeakChallan = h.Contains("CHALLAN") || h.Contains("DELIVERY") || h == "DI" || h.Contains("SHIPMENT") || h.Contains("INV") || h.Contains("BILL") || h.Contains("DOC") || h.Contains("GR") || h.Contains("DC") || h.Contains("DN") || h.Contains("DO") || h.Contains("INTERNAL");
+                                        }
+
+                                        if (isStrongChallan || (isWeakChallan && colChallan == -1))
+                                        {
+                                            colChallan = c;
                                             mappedCols["Challan"] = $"Challan='{rawH}'(Col {c+1})";
                                         }
                                     }
-                                    
-                                    // --- VEHICLE ---
-                                    if ((h.Contains("VEHICLE") || h.Contains("TRUCK") || h.Contains("LORRY") || h.Contains("REGO")) && colVehicle == -1) 
-                                    { 
-                                        colVehicle = c; mappedCols["Vehicle"] = $"Vehicle='{rawH}'(Col {c+1})"; 
-                                    }
-                                    
-                                    // --- DATE ---
-                                    if ((h.Contains("DATE") || h == "DT") && !h.Contains("NAME") && !h.Contains("PARTY")) 
-                                    { 
-                                        bool isBetter = colDate == -1;
+
+                                    // --- 3. DATE (PGI Date maps to DispatchDate) ---
+                                    if ((h.Contains("PGIDATE") || h.Contains("PGI") || h.Contains("DATE") || h == "DT") && !h.Contains("NAME") && !h.Contains("PARTY"))
+                                    {
+                                        bool isBetter = colDate == -1 || h.Contains("PGIDATE") || h == "PGIDATE";
                                         if (!isBetter && r + 1 < dt.Rows.Count)
                                         {
                                             string firstVal = dt.Rows[r + 1][c]?.ToString() ?? "";
@@ -146,54 +172,59 @@ namespace KhanLogistics.Controllers
 
                                         if (isBetter)
                                         {
-                                            colDate = c; 
-                                            mappedCols["Date"] = $"Date='{rawH}'(Col {c+1})"; 
+                                            colDate = c;
+                                            mappedCols["Date"] = $"Date='{rawH}'(Col {c+1})";
                                         }
                                     }
                                     else if (h.Contains("DISPATCH") && colDate == -1)
                                     {
-                                        colDate = c; mappedCols["Date"] = $"Date='{rawH}'(Col {c+1})";
-                                    }
-                                    
-                                    // --- QTY (Check before Vehicle to avoid 'Truck Qty' issues) ---
-                                    if ((h.Contains("QTY") || h.Contains("QUANTITY") || h == "WT" || h.Contains("WEIGHT") || (h.Contains("MT") && !h.Contains("SHIPMENT"))) && colQty == -1) 
-                                    { 
-                                        colQty = c; mappedCols["Qty"] = $"Qty='{rawH}'(Col {c+1})"; 
-                                    }
-                                    // --- VEHICLE ---
-                                    else if ((h.Contains("VEHICLE") || h.Contains("TRUCK") || h.Contains("LORRY") || h.Contains("REGO")) && colVehicle == -1) 
-                                    { 
-                                        colVehicle = c; mappedCols["Vehicle"] = $"Vehicle='{rawH}'(Col {c+1})"; 
+                                        colDate = c;
+                                        mappedCols["Date"] = $"Date='{rawH}'(Col {c+1})";
                                     }
 
-                                    // --- EX NUMBER (Universal) ---
+                                    // --- 4. QUANTITY (Quantity (MT) maps to DispatchQuantity) ---
+                                    if ((h.Contains("QTY") || h.Contains("QUANTITY") || h == "WT" || h.Contains("WEIGHT") || (h.Contains("MT") && !h.Contains("SHIPMENT"))) && colQty == -1)
+                                    {
+                                        colQty = c;
+                                        mappedCols["Qty"] = $"Qty='{rawH}'(Col {c+1})";
+                                    }
+
+                                    // --- 5. VEHICLE (Truck No maps to VehicleNo) ---
+                                    if ((h.Contains("VEHICLE") || h.Contains("TRUCK") || h.Contains("LORRY") || h.Contains("REGO")) && colVehicle == -1)
+                                    {
+                                        colVehicle = c;
+                                        mappedCols["Vehicle"] = $"Vehicle='{rawH}'(Col {c+1})";
+                                    }
+
+                                    // --- 6. EX NUMBER ---
                                     if ((h.Contains("EXNUMBER") || h.Contains("EXNO") || h.Contains("EXTRANUMBER")) && colExNo == -1)
                                     {
-                                        colExNo = c; mappedCols["ExNo"] = $"ExNo='{rawH}'(Col {c+1})";
+                                        colExNo = c;
+                                        mappedCols["ExNo"] = $"ExNo='{rawH}'(Col {c+1})";
                                     }
 
-                                    // --- PARTY ---
+                                    // --- 7. PARTY (Sold-to-Party Name maps to PartyName) ---
                                     if ((h.Contains("PARTY") || h.Contains("CUSTOMER") || h.Contains("CONSIGNEE") || h.Contains("SOLDTOPARTY") || h.Contains("SOLD")) && colParty == -1 && !h.Contains("DATE"))
                                     {
-                                        colParty = c; mappedCols["Party"] = $"Party='{rawH}'(Col {c+1})";
+                                        colParty = c;
+                                        mappedCols["Party"] = $"Party='{rawH}'(Col {c+1})";
                                     }
 
-                                    // --- DESTINATION ---
+                                    // --- 8. DESTINATION (City Code Description maps to Destination) ---
                                     bool isDestMatch = false;
                                     bool isExactDest = false;
-                                    string normFactory = currentFactoryName.Replace(" ", "");
 
-                                    if (normFactory.Contains("ULTRATECH"))
+                                    if (isUltraTech)
                                     {
                                         if (h.Contains("CITYCODEDESCRIPTION")) { isDestMatch = true; isExactDest = true; }
                                         else if (colDest == -1 && (h.Contains("DESTINATION") || (h.Contains("CITY") && h != "CITYCODE") || h.Contains("TOCITY"))) { isDestMatch = true; }
                                     }
-                                    else if (normFactory.Contains("MANIGAR") || normFactory.Contains("MANIKGARH"))
+                                    else if (isManikgarh)
                                     {
                                         if (h.Contains("ROUTENAME")) { isDestMatch = true; isExactDest = true; }
                                         else if (colDest == -1 && (h.Contains("DESTINATION") || (h.Contains("CITY") && h != "CITYCODE"))) { isDestMatch = true; }
                                     }
-                                    else if (normFactory.Contains("JSW"))
+                                    else if (isJsw)
                                     {
                                         if (h == "DESTINATION") { isDestMatch = true; isExactDest = true; }
                                         else if (colDest == -1 && h.Contains("DEST")) { isDestMatch = true; }
@@ -201,7 +232,7 @@ namespace KhanLogistics.Controllers
                                     else
                                     {
                                         if (h.Contains("CITYCODEDESCRIPTION")) { isDestMatch = true; isExactDest = true; }
-                                        else if ((h.Contains("DESTINATION") || (h.Contains("CITY") && h != "CITYCODE") || h.Contains("TOCITY") || h.Contains("PLANT") || h.Contains("DEST") || h.Contains("DELIVERY")) && !h.Contains("DELIVERYNO"))
+                                        else if ((h.Contains("DESTINATION") || (h.Contains("CITY") && h != "CITYCODE") || h.Contains("TOCITY") || h.Contains("PLANT") || h.Contains("DEST")) && !h.Contains("DELIVERYNO"))
                                         {
                                             isDestMatch = true;
                                         }
@@ -209,44 +240,15 @@ namespace KhanLogistics.Controllers
 
                                     if (isDestMatch && (colDest == -1 || isExactDest))
                                     {
-                                        colDest = c; mappedCols["Dest"] = $"Dest='{rawH}'(Col {c+1})";
+                                        colDest = c;
+                                        mappedCols["Dest"] = $"Dest='{rawH}'(Col {c+1})";
                                     }
 
-                                    // --- UNIT PRICE ---
+                                    // --- 9. UNIT PRICE ---
                                     if ((h.Contains("UNITPRICE") || h.Contains("RATE")) && colUnitPrice == -1)
                                     {
-                                        colUnitPrice = c; mappedCols["Price"] = $"Price='{rawH}'(Col {c+1})";
-                                    }
-                                }
-
-                                // --- FACTORY SPECIFIC OVERRIDES ---
-                                for (int c = 0; c < dt.Columns.Count; c++)
-                                {
-                                    string hFix = (dt.Rows[headerRowIndex][c]?.ToString() ?? "").ToUpper().Replace(" ", "").Replace(".", "").Replace("-", "").Replace("_", "").Replace("#", "").Replace("\n", "").Replace("\r", "");
-                                    
-                                    if (currentFactoryName.Contains("MANIGAR") || currentFactoryName.Contains("MANIKGARH"))
-                                    {
-                                        if (hFix == "DELIVERYNO" || hFix == "CHALLANNO") { colChallan = c; mappedCols["Challan"] = $"Challan='{dt.Rows[headerRowIndex][c]}'(Col {c+1})"; }
-                                        else if (hFix.Contains("CHALLAN") || hFix.Contains("DELIVERY") || hFix == "DINO") { if (colChallan == -1) { colChallan = c; mappedCols["Challan"] = $"Challan='{dt.Rows[headerRowIndex][c]}'(Col {c+1})"; } }
-                                        else if (hFix.Contains("QTY") || hFix.Contains("QUANTITY")) { colQty = c; mappedCols["Qty"] = $"Qty='{dt.Rows[headerRowIndex][c]}'(Col {c+1})"; }
-                                        else if (hFix.Contains("TRUCK") || hFix.Contains("VEHICLE")) { colVehicle = c; mappedCols["Vehicle"] = $"Vehicle='{dt.Rows[headerRowIndex][c]}'(Col {c+1})"; }
-                                        else if (hFix.Contains("EXNUMBER") || hFix.Contains("EXNO")) { colExNo = c; mappedCols["ExNo"] = $"ExNo='{dt.Rows[headerRowIndex][c]}'(Col {c+1})"; }
-                                    }
-                                    else if (currentFactoryName.Contains("ULTRATECH"))
-                                    {
-                                        if (hFix == "DELIVERYNO" || hFix == "SHIPMENTNO") { colChallan = c; mappedCols["Challan"] = $"Challan='{dt.Rows[headerRowIndex][c]}'(Col {c+1})"; }
-                                        else if (hFix.Contains("DELIVERY") || hFix.Contains("CHALLAN") || hFix.Contains("SHIPMENT")) { if (colChallan == -1) { colChallan = c; mappedCols["Challan"] = $"Challan='{dt.Rows[headerRowIndex][c]}'(Col {c+1})"; } }
-                                        else if (hFix.Contains("QTY") || hFix.Contains("QUANTITY")) { colQty = c; mappedCols["Qty"] = $"Qty='{dt.Rows[headerRowIndex][c]}'(Col {c+1})"; }
-                                        else if (hFix.Contains("TRUCK") || hFix.Contains("VEHICLE")) { colVehicle = c; mappedCols["Vehicle"] = $"Vehicle='{dt.Rows[headerRowIndex][c]}'(Col {c+1})"; }
-                                        else if (hFix.Contains("EXNUMBER") || hFix.Contains("EXNO")) { colExNo = c; mappedCols["ExNo"] = $"ExNo='{dt.Rows[headerRowIndex][c]}'(Col {c+1})"; }
-                                    }
-                                    else if (currentFactoryName.Contains("JSW"))
-                                    {
-                                        if (hFix == "INTERNALNO" || hFix == "DELIVERYNO") { colChallan = c; mappedCols["Challan"] = $"Challan='{dt.Rows[headerRowIndex][c]}'(Col {c+1})"; }
-                                        else if (hFix.Contains("INTERNAL") || hFix.Contains("DELIVERY") || hFix.Contains("CHALLAN")) { if (colChallan == -1) { colChallan = c; mappedCols["Challan"] = $"Challan='{dt.Rows[headerRowIndex][c]}'(Col {c+1})"; } }
-                                        else if (hFix.Contains("QTY") || hFix.Contains("QUANTITY")) { colQty = c; mappedCols["Qty"] = $"Qty='{dt.Rows[headerRowIndex][c]}'(Col {c+1})"; }
-                                        else if (hFix.Contains("VEHICLE") || hFix.Contains("TRUCK")) { colVehicle = c; mappedCols["Vehicle"] = $"Vehicle='{dt.Rows[headerRowIndex][c]}'(Col {c+1})"; }
-                                        else if (hFix.Contains("EXNUMBER") || hFix.Contains("EXNO")) { colExNo = c; mappedCols["ExNo"] = $"ExNo='{dt.Rows[headerRowIndex][c]}'(Col {c+1})"; }
+                                        colUnitPrice = c;
+                                        mappedCols["Price"] = $"Price='{rawH}'(Col {c+1})";
                                     }
                                 }
                                 break;
@@ -264,11 +266,11 @@ namespace KhanLogistics.Controllers
                             {
                                 for (int c = 0; c < dt.Columns.Count; c++)
                                 {
-                                    if (c == colChallan || c == colDate || c == colQty || c == colVehicle || c == colParty || c == colDest) continue;
+                                    if (c == colChallan || c == colDate || c == colQty || c == colVehicle || c == colParty || c == colDest || c == colLr || c == colExNo || c == colUnitPrice) continue;
                                     string hFb = (dt.Rows[headerRowIndex][c]?.ToString() ?? "").ToUpper().Replace(" ", "").Replace(".", "").Replace("-", "").Replace("_", "").Replace("#", "").Replace("\n", "").Replace("\r", "");
-                                    if (string.IsNullOrEmpty(hFb)) continue;
+                                    if (string.IsNullOrEmpty(hFb) || hFb.Contains("LR")) continue;
 
-                                    if ((hFb.Contains("DELIVERY") || hFb.Contains("CHALLAN") || hFb.Contains("INVOICE") || hFb.Contains("SHIPMENT") || hFb.Contains("BILLDOC")) && !hFb.Contains("DATE"))
+                                    if ((hFb.Contains("DELIVERY") || hFb.Contains("CHALLAN") || hFb.Contains("INVOICE") || hFb.Contains("SHIPMENT") || hFb.Contains("BILLDOC") || hFb == "DINO" || hFb == "DI") && !hFb.Contains("DATE"))
                                     {
                                         if (Enumerable.Range(headerRowIndex + 1, checkUpTo).Any(r => !string.IsNullOrWhiteSpace(dt.Rows[r][c]?.ToString())))
                                         {
@@ -304,6 +306,8 @@ namespace KhanLogistics.Controllers
                             
                             string rawChallan = row[colChallan]?.ToString();
                             string challanNo = NormalizeChallan(rawChallan);
+                            string rawLr = colLr != -1 ? row[colLr]?.ToString() : "";
+                            string lrNo = colLr != -1 ? NormalizeLr(row[colLr]) : "";
                             string exNo = colExNo != -1 ? row[colExNo]?.ToString() : "";
 
                             // --- AUTO FIX LOGIC for MANIGAR ---
@@ -340,6 +344,88 @@ namespace KhanLogistics.Controllers
                                         skippedRows++;
                                         errors.Add($"Row {i+1}: Skipped - No valid 69-series Challan found. Wrong mapping was: {rawChallan}");
                                         continue;
+                                    }
+                                }
+                            }
+                            // --- AUTO FIX LOGIC for ULTRATECH ---
+                            else if (currentFactoryName.Replace(" ", "").Contains("ULTRATECH"))
+                            {
+                                // UltraTech DI numbers must be 10 digits starting with 68 or 63.
+                                // If colChallan was explicitly identified from the header (e.g. Delivery No / DI No)
+                                // and its value is a valid 10-digit 68/63 number, prefer it and do NOT trigger recovery.
+                                bool isValidUltraTechDi = Regex.IsMatch(challanNo, @"^6[83]\d{8}$");
+
+                                if (!isValidUltraTechDi)
+                                {
+                                    // Recovery: Header misplacement detected (e.g. LR No was mapped to Challan).
+                                    // Search candidate columns, strictly preferring delivery/DI/challan/doc headers first.
+                                    bool foundRealChallan = false;
+
+                                    // Pass 1: Check unmapped columns with delivery/DI/challan/doc headers
+                                    for (int c = 0; c < dt.Columns.Count; c++)
+                                    {
+                                        if (c == colChallan || c == colDate || c == colQty || c == colVehicle || 
+                                            c == colParty || c == colDest || c == colLr || c == colExNo || c == colUnitPrice)
+                                            continue;
+
+                                        string hCol = (dt.Rows[headerRowIndex][c]?.ToString() ?? "").ToUpper()
+                                            .Replace(" ", "").Replace(".", "").Replace("-", "").Replace("_", "").Replace("#", "");
+
+                                        if (hCol.Contains("PHONE") || hCol.Contains("MOBILE") || hCol.Contains("CONTACT") || 
+                                            hCol.Contains("PIN") || hCol.Contains("POSTAL") || hCol.Contains("GST") || 
+                                            hCol.Contains("TAX") || hCol.Contains("PRICE") || hCol.Contains("RATE") || 
+                                            hCol.Contains("AMOUNT") || hCol.Contains("ADVANCE") || hCol.Contains("DATE") || 
+                                            hCol.Contains("TIME") || hCol.Contains("LR"))
+                                            continue;
+
+                                        if (hCol.Contains("DELIVERY") || hCol.Contains("DI") || hCol.Contains("CHALLAN") || 
+                                            hCol.Contains("SHIPMENT") || hCol.Contains("DOC"))
+                                        {
+                                            string cellVal = NormalizeChallan(row[c]?.ToString());
+                                            if (Regex.IsMatch(cellVal, @"^6[83]\d{8}$"))
+                                            {
+                                                if (string.IsNullOrWhiteSpace(lrNo) && !string.IsNullOrWhiteSpace(challanNo))
+                                                {
+                                                    lrNo = rawChallan?.Trim() ?? challanNo; // rescue misplaced number to LR
+                                                }
+                                                challanNo = cellVal;
+                                                foundRealChallan = true;
+                                                break;
+                                            }
+                                        }
+                                    }
+
+                                    // Pass 2: If still not found, check remaining non-excluded columns with strict 10-digit 68/63 regex
+                                    if (!foundRealChallan)
+                                    {
+                                        for (int c = 0; c < dt.Columns.Count; c++)
+                                        {
+                                            if (c == colChallan || c == colDate || c == colQty || c == colVehicle || 
+                                                c == colParty || c == colDest || c == colLr || c == colExNo || c == colUnitPrice)
+                                                continue;
+
+                                            string hCol = (dt.Rows[headerRowIndex][c]?.ToString() ?? "").ToUpper()
+                                                .Replace(" ", "").Replace(".", "").Replace("-", "").Replace("_", "").Replace("#", "");
+
+                                            if (hCol.Contains("PHONE") || hCol.Contains("MOBILE") || hCol.Contains("CONTACT") || 
+                                                hCol.Contains("PIN") || hCol.Contains("POSTAL") || hCol.Contains("GST") || 
+                                                hCol.Contains("TAX") || hCol.Contains("PRICE") || hCol.Contains("RATE") || 
+                                                hCol.Contains("AMOUNT") || hCol.Contains("ADVANCE") || hCol.Contains("DATE") || 
+                                                hCol.Contains("TIME") || hCol.Contains("LR"))
+                                                continue;
+
+                                            string cellVal = NormalizeChallan(row[c]?.ToString());
+                                            if (Regex.IsMatch(cellVal, @"^6[83]\d{8}$"))
+                                            {
+                                                if (string.IsNullOrWhiteSpace(lrNo) && !string.IsNullOrWhiteSpace(challanNo))
+                                                {
+                                                    lrNo = rawChallan?.Trim() ?? challanNo; // rescue misplaced number to LR
+                                                }
+                                                challanNo = cellVal;
+                                                foundRealChallan = true;
+                                                break;
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -393,6 +479,11 @@ namespace KhanLogistics.Controllers
                             {
                                 bool isUpdated = false;
 
+                                if (!string.IsNullOrWhiteSpace(lrNo) && existing.Lr != lrNo)
+                                {
+                                    existing.Lr = lrNo;
+                                    isUpdated = true;
+                                }
                                 if (!string.IsNullOrWhiteSpace(vehicleNo) && existing.VehicleNo != vehicleNo)
                                 {
                                     existing.VehicleNo = vehicleNo;
@@ -440,6 +531,7 @@ namespace KhanLogistics.Controllers
                                 newRecords.Add(new TblDispatch
                                 {
                                     ChallanNo = challanNo,
+                                    Lr = string.IsNullOrWhiteSpace(lrNo) ? null : lrNo,
                                     DispatchDate = dispatchDate.Value,
                                     DispatchQuantity = qty,
                                     VehicleNo = vehicleNo,
@@ -488,6 +580,15 @@ namespace KhanLogistics.Controllers
             if (v.EndsWith(".0")) v = v.Substring(0, v.Length - 2);
             
             return v.Trim().TrimStart('0').ToUpper();
+        }
+
+        private string NormalizeLr(object v)
+        {
+            if (v == null || v == DBNull.Value) return "";
+            string s = v.ToString()?.Trim() ?? "";
+            if (s.EndsWith(".0") && double.TryParse(s, out _))
+                s = s.Substring(0, s.Length - 2);
+            return s.Trim();
         }
 
         private string NormalizeVehicle(string v)

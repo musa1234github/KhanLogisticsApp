@@ -1,118 +1,189 @@
 @model KhanLogistics.Models.ViewModel.PaymentVm
+@{
+    ViewData["Title"] = "Regular Bill Payments";
+}
 
-<H1 style="text-align:center">Payments</H1>
+<div class="container-fluid py-3 px-4">
+    <h1 class="h3 text-center mb-3">Regular Dispatch Bill Payments</h1>
 
-<div style="width: 100px; padding-bottom: 25px;">
-    @Html.DropDownListFor(model => model.SelectedIds, Model.FactoryList, new { @id = "ddlFactory", @placeholder = "Select Vendor", @class = "form-control" })
-</div>
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <strong>&#10003; Success:</strong> @TempData["SuccessMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <strong>⚠️ Error:</strong> @TempData["ErrorMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
 
-<form asp-controller="Payment" asp-action="ShowBill" method="post" enctype="multipart/form-data">
-    <input type="file" name="file" />
-    <input type="submit" value="Import" />
-</form>
+    @if (Model.IsPreview)
+    {
+        <div class="card shadow-sm border-primary mb-4" id="regularPaymentPreviewCard">
+            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                <span class="font-weight-bold">🔍 Regular Payment Upload Preview — @Model.FileName</span>
+                <span class="badge bg-light text-dark">Rows: @Model.TotalScanned</span>
+            </div>
+            <div class="card-body">
+                <div class="row text-center mb-3 g-2">
+                    <div class="col-md-3"><div class="p-2 border rounded bg-success bg-opacity-10"><h5 class="text-success mb-0">@Model.TotalReady</h5><small>Ready</small></div></div>
+                    <div class="col-md-3"><div class="p-2 border rounded bg-warning bg-opacity-10"><h5 class="text-warning mb-0">@Model.TotalWarnings</h5><small>Overwrite Warnings</small></div></div>
+                    <div class="col-md-3"><div class="p-2 border rounded bg-secondary bg-opacity-10"><h5 class="text-secondary mb-0">@Model.TotalSkipped</h5><small>Duplicates Skipped</small></div></div>
+                    <div class="col-md-3"><div class="p-2 border rounded bg-danger bg-opacity-10"><h5 class="text-danger mb-0">@Model.TotalErrors</h5><small>Ambiguous / Errors</small></div></div>
+                </div>
 
-<table class="table" id="Mytable">
-    <thead>
-        <tr>
-            @*  <th>
-            <input type="checkbox" class="form-check-input" id="Select_All" name="Select_All" />Select All
-            </th> *@
-             <th>
-                Factory
-            </th>
-            <th>
-                Bill Number
-            </th>
-            <th>
-                Bill Date
-            </th>
-          
-            <th>
-                Receive Amount
-            </th>
-                   
-        </tr>
-    </thead>
-    <tbody>
-        @foreach (var item in Model.payments)
-        {
+                <form method="post" asp-controller="Payment" asp-action="ConfirmShowBill">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="BatchToken" value="@Model.BatchToken" />
+                    <div class="table-responsive mb-3">
+                        <table class="table table-sm table-bordered table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="text-center">Import</th>
+                                    <th class="text-center">#</th>
+                                    <th>Bill Number</th>
+                                    <th>Factory</th>
+                                    <th>Doc / UTR</th>
+                                    <th class="text-center">Date</th>
+                                    <th class="text-end">Existing Paid</th>
+                                    <th class="text-end">New Paid</th>
+                                    <th class="text-end">TDS</th>
+                                    <th class="text-end">Deduction</th>
+                                    <th class="text-end">Early Fee/Disc</th>
+                                    <th class="text-center">Status</th>
+                                    <th>Details / Overwrite Confirmation</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in Model.PreviewItems)
+                                {
+                                    <tr class="@(item.Status == "OverwriteWarning" ? "table-warning" : !item.CanSelect && item.Status != "SkippedDuplicate" ? "table-danger" : "")">
+                                        <td class="text-center">
+                                            @if (item.CanSelect)
+                                            {
+                                                <input type="checkbox" class="form-check-input" name="SelectedRowNumbers" value="@item.RowNumber" @(item.DefaultSelected ? "checked" : "") />
+                                            }
+                                            else
+                                            {
+                                                <span class="text-muted">-</span>
+                                            }
+                                        </td>
+                                        <td class="text-center font-monospace">@item.RowNumber</td>
+                                        <td class="font-weight-bold font-monospace">@item.BillNum</td>
+                                        <td>@item.FactoryName</td>
+                                        <td class="font-monospace">@(string.IsNullOrEmpty(item.DocNumber) ? "-" : item.DocNumber)</td>
+                                        <td class="text-center font-monospace small">@(item.PayRecDate?.ToString("dd-MM-yyyy") ?? "-")</td>
+                                        <td class="text-end font-monospace">@(item.ExistingPaymentReceived.HasValue ? "₹" + item.ExistingPaymentReceived.Value.ToString("N2") : "-")</td>
+                                        <td class="text-end font-monospace text-success font-weight-bold">₹@item.PaymentReceived.ToString("N2")</td>
+                                        <td class="text-end font-monospace">₹@item.Tds.ToString("N2")</td>
+                                        <td class="text-end font-monospace">₹@item.Shortage.ToString("N2")</td>
+                                        <td class="text-end font-monospace text-primary">₹@item.EarlyBankFeeDiscount.ToString("N2")</td>
+                                        <td class="text-center">
+                                            <span class="badge @(item.Status == "Ready" ? "bg-success" : item.Status == "OverwriteWarning" ? "bg-warning text-dark" : item.Status == "SkippedDuplicate" ? "bg-secondary" : "bg-danger")">@item.Status</span>
+                                        </td>
+                                        <td class="small">
+                                            <div>@item.Message</div>
+                                            @if (item.Status == "OverwriteWarning")
+                                            {
+                                                <div class="form-check mt-1">
+                                                    <input type="checkbox" class="form-check-input" id="ovw_@item.RowNumber" name="OverwriteConfirmedRowNumbers" value="@item.RowNumber" />
+                                                    <label class="form-check-label font-weight-bold" for="ovw_@item.RowNumber">Confirm overwrite of existing payment</label>
+                                                </div>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <a asp-action="ShowBill" class="btn btn-outline-secondary">Cancel Preview</a>
+                        <button type="submit" class="btn btn-success font-weight-bold px-4" @(Model.PreviewItems.Any(x => x.CanSelect) ? "" : "disabled")>
+                            &#10003; Confirm &amp; Save Regular Payments
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    }
+
+    @if (Model.IsProcessed)
+    {
+        <div class="card shadow-sm border-0 mb-4" id="regularPaymentResultCard">
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                <span class="font-weight-bold">Regular Payment Import Results — @Model.FileName</span>
+                <span class="badge bg-light text-dark">@Model.TotalRecorded Recorded / @Model.TotalSkipped Skipped / @Model.TotalErrors Errors</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered mb-0">
+                        <thead class="table-light">
+                            <tr><th>#</th><th>Bill Number</th><th>Factory</th><th>Doc / UTR</th><th class="text-end">Paid</th><th>Status</th><th>Message</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in Model.PreviewItems)
+                            {
+                                <tr>
+                                    <td>@item.RowNumber</td>
+                                    <td class="font-monospace font-weight-bold">@item.BillNum</td>
+                                    <td>@item.FactoryName</td>
+                                    <td class="font-monospace">@item.DocNumber</td>
+                                    <td class="text-end font-monospace">₹@item.PaymentReceived.ToString("N2")</td>
+                                    <td><span class="badge @(item.Status == "Recorded" ? "bg-success" : item.Status == "SkippedDuplicate" ? "bg-secondary" : "bg-danger")">@item.Status</span></td>
+                                    <td class="small">@item.Message</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <form asp-controller="Payment" asp-action="ShowBill" method="post" enctype="multipart/form-data" class="row g-3 align-items-end">
+                @Html.AntiForgeryToken()
+                <div class="col-md-4">
+                    <label class="form-label font-weight-bold">Factory (Optional — Required if Bill Number spans factories)</label>
+                    <select name="selectedFid" class="form-select" asp-items="Model.FactoryList">
+                        <option value="">-- All Factories --</option>
+                    </select>
+                </div>
+                <div class="col-md-5">
+                    <label class="form-label font-weight-bold">Payment Excel File (.xlsx, .xls)</label>
+                    <input type="file" name="file" class="form-control" accept=".xlsx,.xls" required />
+                </div>
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-primary w-100 font-weight-bold">🔍 Preview Regular Payments</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <table class="table table-hover table-bordered" id="Mytable">
+        <thead class="table-light">
             <tr>
-                @*  <td>
-            <input type="checkbox" class="form-check-input" id="Select_One_@item.DispId" name="Select_One_@item.DispId" value="@item.DispId" />
-            </td> *@
-                <td>
-                    @Html.DisplayFor(modelItem => item.FactoryName)
-                </td>
-                <td>
-                    @Html.DisplayFor(modelItem => item.BillNum)
-                </td>
-                
-                <td>
-                    @Html.DisplayFor(modelItem => item.BillDate)
-                </td>
-
-                <td>
-                    @(item.PaymentReceived.HasValue ? item.PaymentReceived.Value.ToString("F2") : "N/A")
-                </td>
-
-                @* <td>
-                    @Html.DisplayFor(modelItem => item.PaymentReceived)
-                </td> *@
-                               
+                <th>Factory</th>
+                <th>Bill Number</th>
+                <th>Bill Date</th>
+                <th class="text-end">Receive Amount</th>
             </tr>
-        }
-    </tbody>
-
-</table>
-<button style="cursor:pointer" class="btn btn-sm btn-outline-danger m-2 p-2 float-left btnDelete" id="DispId">Delete</button>
-
-
-@* <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
- *@<script>
-    $(document).ready(function () {
-        $('#Select_All').on('click', function () {
-            let checkboxes = $('input[type="checkbox"]');
-            let val = this.checked;
-            checkboxes.prop('checked', val);
-        });
-
-        $('.btnDelete').on('click', function () {
-            console.log("Delete button clicked."); // Debugging
-            let ids = []; // Array to hold selected IDs
-            let allChecked = $('#Select_All').prop('checked');
-
-            if (allChecked) {
-                // If "Select All" is checked, get all checkbox values except for the "Select All" checkbox
-                $('input[type="checkbox"]:not(#Select_All)').each(function () {
-                    ids.push($(this).val()); // Push each ID into the array
-                });
-            } else {
-                // If individual checkboxes are checked, get their values
-                $('input[type="checkbox"]:checked').each(function () {
-                    ids.push($(this).val()); // Push each selected ID into the array
-                });
+        </thead>
+        <tbody>
+            @foreach (var item in Model.payments)
+            {
+                <tr>
+                    <td>@item.FactoryName</td>
+                    <td class="font-monospace">@item.BillNum</td>
+                    <td>@(item.BillDate?.ToString("dd-MM-yyyy") ?? "-")</td>
+                    <td class="text-end">@(item.PaymentReceived.HasValue ? item.PaymentReceived.Value.ToString("N2") : "N/A")</td>
+                </tr>
             }
-
-            if (ids.length > 0) {
-                $.ajax({
-                    type: 'POST',
-                    url: '@Url.Action("DeleteSingleOrMultiple", "Dispatch")',
-                    contentType: 'application/json', // Set content type to JSON
-                    data: JSON.stringify(ids), // Pass array of IDs directly
-                    success: function (response) {
-                        if (response === 'success') {
-                            location.reload();
-                        } else {
-                            console.log("Error occurred during deletion."); // Debugging
-                        }
-                    },
-                    error: function () {
-                        console.log("Error occurred during AJAX request."); // Debugging
-                    }
-                });
-            } else {
-                console.log("No records selected for deletion."); // Debugging
-            }
-        });
-    });
-</script>
+        </tbody>
+    </table>
+</div>

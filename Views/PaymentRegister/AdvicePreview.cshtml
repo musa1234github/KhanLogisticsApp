@@ -1,0 +1,395 @@
+@model KhanLogistics.Models.ViewModel.PaymentAdviceDetailVm
+@{
+    Layout = null; // Clean standalone printable layout matching Bill Details Register
+    ViewData["Title"] = $"Payment Advice {Model.AdviceReference} - {Model.FactoryName}";
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Payment Advice - @Model.AdviceReference (@Model.PaymentDateDisplay)</title>
+    <style>
+        @@page {
+            size: A4 landscape;
+            margin: 10mm;
+        }
+
+        body {
+            font-family: Arial, "Helvetica Neue", Helvetica, sans-serif;
+            font-size: 12px;
+            color: #000;
+            background: #f8f9fa;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .no-print-bar {
+            background: #fff;
+            border: 1px solid #ced4da;
+            padding: 12px 20px;
+            margin-bottom: 20px;
+            border-radius: 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.08);
+            max-width: 1050px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .btn {
+            display: inline-block;
+            font-weight: 600;
+            text-align: center;
+            vertical-align: middle;
+            cursor: pointer;
+            padding: 7px 16px;
+            font-size: 13px;
+            border-radius: 4px;
+            text-decoration: none;
+            border: 1px solid transparent;
+        }
+
+        .btn-primary { background-color: #0d6efd; color: #fff; }
+        .btn-primary:hover { background-color: #0b5ed7; }
+        .btn-secondary { background-color: #6c757d; color: #fff; }
+        .btn-secondary:hover { background-color: #5c636a; }
+
+        /* Report Sheet Container */
+        .report-sheet {
+            background: #fff;
+            max-width: 1050px;
+            margin: 0 auto;
+            padding: 30px;
+            border: 1.5px solid #000;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        .report-header {
+            position: relative;
+            text-align: center;
+            border-bottom: 2px solid #000;
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+        }
+
+        .company-title {
+            font-size: 22px;
+            font-weight: 900;
+            letter-spacing: 2px;
+            margin: 0 0 4px 0;
+            text-transform: uppercase;
+        }
+
+        .report-subtitle {
+            font-size: 14px;
+            font-weight: 700;
+            color: #333;
+            margin: 0;
+            text-transform: uppercase;
+        }
+
+        .page-badge-box {
+            position: absolute;
+            right: 0;
+            top: 0;
+            border: 2px solid #000;
+            padding: 6px 14px;
+            background: #f8f9fa;
+            text-align: center;
+        }
+
+        .page-badge-label {
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            display: block;
+            color: #555;
+        }
+
+        .page-badge-num {
+            font-size: 16px;
+            font-weight: 900;
+            color: #000;
+            font-family: monospace;
+        }
+
+        /* Meta Information Table */
+        .meta-table {
+            width: 100%;
+            margin-bottom: 15px;
+            border-collapse: collapse;
+        }
+
+        .meta-table td {
+            padding: 4px 8px;
+            font-size: 12px;
+            vertical-align: top;
+        }
+
+        .meta-label {
+            font-weight: 700;
+            color: #444;
+            width: 22%;
+        }
+
+        .meta-val {
+            font-weight: 600;
+            color: #000;
+        }
+
+        /* Ledger Table */
+        table.ledger-table {
+            width: 100%;
+            border-collapse: collapse;
+            border: 1.5px solid #000;
+            margin-bottom: 15px;
+        }
+
+        table.ledger-table th, 
+        table.ledger-table td {
+            border: 1px solid #000;
+            padding: 6px 8px;
+            font-size: 11.5px;
+            vertical-align: middle;
+        }
+
+        table.ledger-table th {
+            background-color: #f1f3f5;
+            font-weight: 800;
+            text-align: center;
+            font-size: 11px;
+            text-transform: uppercase;
+        }
+
+        .num-cell {
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .center-cell {
+            text-align: center;
+        }
+
+        .total-row td {
+            font-weight: 800;
+            background-color: #f8f9fa;
+            border-top: 2px solid #000;
+            border-bottom: 2px solid #000;
+        }
+
+        /* Summary Footers Box (AFTER TDS, AFTER GST, AFTER DED) */
+        .footer-reconciliation {
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 25px;
+        }
+
+        .reconcile-table {
+            width: 320px;
+            border-collapse: collapse;
+            border: 1.5px solid #000;
+        }
+
+        .reconcile-table td {
+            padding: 6px 12px;
+            font-size: 12px;
+            border: 1px solid #000;
+        }
+
+        .reconcile-final {
+            background-color: #e9ecef;
+            font-size: 13px;
+            font-weight: 800;
+        }
+
+        /* Signatures */
+        .signatures-grid {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 40px;
+            padding-top: 10px;
+        }
+
+        .sig-box {
+            text-align: center;
+            width: 28%;
+            border-top: 1px dashed #000;
+            padding-top: 6px;
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+        @@media print {
+            .no-print-bar { display: none !important; }
+            body { padding: 0; background: #fff; }
+            .report-sheet { border: none; box-shadow: none; padding: 0; max-width: 100%; }
+            tr { page-break-inside: avoid; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Toolbar (Hidden during print) -->
+    <div class="no-print-bar">
+        <div>
+            <strong>PAYMENT ADVICE PREVIEW</strong> &nbsp;|&nbsp;
+            <span>@Model.AdviceReference</span> &nbsp;|&nbsp;
+            <span>@Model.PaymentDateDisplay</span> &nbsp;|&nbsp;
+            <span style="font-weight: bold; color: #0d6efd;">@Model.FactoryName</span>
+        </div>
+        <div>
+            <a href="javascript:window.print();" class="btn btn-primary" style="margin-right: 8px;">
+                &#128438; Print / Save PDF
+            </a>
+            <a asp-action="Advices" asp-route-fid="@Model.FID" class="btn btn-secondary">
+                &larr; Back to Payment Advices
+            </a>
+        </div>
+    </div>
+
+    <!-- Printable Report Sheet -->
+    <div class="report-sheet">
+        <!-- Header -->
+        <div class="report-header">
+            <h1 class="company-title">KHAN LOGISTICS</h1>
+            <h2 class="report-subtitle">@Model.FactoryName PAYMENT REPORT &mdash; @Model.PaymentDateDisplay</h2>
+            
+            <div class="page-badge-box">
+                <span class="page-badge-label">REGISTER PAGE</span>
+                <span class="page-badge-num">@Model.PhysicalPages</span>
+            </div>
+        </div>
+
+        <!-- Meta Information Table -->
+        <table class="meta-table">
+            <tr>
+                <td class="meta-label">Payment Advice Ref:</td>
+                <td class="meta-val font-monospace" style="font-size: 13px;">@Model.AdviceReference</td>
+                <td class="meta-label">Transporter / Vendor:</td>
+                <td class="meta-val">KHAN LOGISTICS / MUSA KHAN</td>
+            </tr>
+            <tr>
+                <td class="meta-label">Payment Advice Date:</td>
+                <td class="meta-val">@Model.PaymentDateDisplay</td>
+                <td class="meta-label">Settlement Mode:</td>
+                <td class="meta-val">Bank Transfer / Direct UTR Advice</td>
+            </tr>
+            <tr>
+                <td class="meta-label">Factory / Client:</td>
+                <td class="meta-val font-weight-bold">@Model.FactoryName.ToUpper()</td>
+                <td class="meta-label">Total Associated Bills:</td>
+                <td class="meta-val"><strong>@Model.Items.Count</strong> Bills Included</td>
+            </tr>
+        </table>
+
+        <!-- 7-Column Ledger Table (Matches Reference Spreadsheet) -->
+        <table class="ledger-table">
+            <thead>
+                <tr>
+                    <th style="width: 20%;">BILL</th>
+                    <th style="width: 18%;">REGISTER PAGE</th>
+                    <th style="width: 13%;" class="num-cell">AMOUNT</th>
+                    <th style="width: 13%;" class="num-cell">RECEIVED</th>
+                    <th style="width: 12%;" class="num-cell">TDS</th>
+                    <th style="width: 12%;" class="num-cell">GST</th>
+                    <th style="width: 12%;" class="num-cell">DEDUCTION</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model.Items)
+                {
+                    <tr>
+                        <td style="font-weight: 700;">@item.BillNum</td>
+                        <td class="center-cell" style="font-family: monospace; font-weight: 700;">
+                            @if (item.PageNumber == "Pending")
+                            {
+                                <span style="color: #d63384;">Pending</span>
+                            }
+                            else
+                            {
+                                <span>@item.PageNumber</span>
+                            }
+                        </td>
+                        <td class="num-cell">₹@item.Amount.ToString("N2")</td>
+                        <td class="num-cell" style="font-weight: 700;">₹@item.Received.ToString("N2")</td>
+                        <td class="num-cell">@(item.Tds > 0 ? "₹" + item.Tds.ToString("N2") : "-")</td>
+                        <td class="num-cell">@(item.Gst > 0 ? "₹" + item.Gst.ToString("N2") : "-")</td>
+                        <td class="num-cell">@(item.Deduction > 0 ? "₹" + item.Deduction.ToString("N2") : "-")</td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot>
+                <tr class="total-row">
+                    <td colspan="2" style="text-align: right; padding-right: 12px;">TOTAL:</td>
+                    <td class="num-cell">₹@Model.TotalAmount.ToString("N2")</td>
+                    <td class="num-cell">₹@Model.TotalReceived.ToString("N2")</td>
+                    <td class="num-cell">₹@Model.TotalTds.ToString("N2")</td>
+                    <td class="num-cell">₹@Model.TotalGst.ToString("N2")</td>
+                    <td class="num-cell">₹@Model.TotalDeduction.ToString("N2")</td>
+                </tr>
+            </tfoot>
+        </table>
+
+        <!-- Accounting Reconciliation Footers -->
+        @{
+            bool isJswAdvice = Model.FID == 3;
+            // JSW pays GST together with the payment; do NOT subtract GST in the bottom summary.
+            // JSW: AFTER TDS & DEDUCTION = Total Amount - TDS - Actual Deduction
+            double jswAfterTdsAndDed = Model.TotalAmount - Model.TotalTds - Model.TotalDeduction;
+            double jswEarlyBankFee = Model.TotalEarlyBankFeeDiscount;
+            // JSW: NET PAYMENT = AFTER TDS & DEDUCTION - Actual Early Bank Fee / Discount
+            double jswNetPayment = jswAfterTdsAndDed - jswEarlyBankFee;
+        }
+        <div class="footer-reconciliation">
+            <table class="reconcile-table">
+                <tbody>
+                    @if (isJswAdvice)
+                    {
+                        <!-- JSW-specific summary (3 rows): AFTER TDS & DEDUCTION / EARLY BANK FEE / DISCOUNT / NET PAYMENT -->
+                        <tr>
+                            <td style="font-weight: 700;">AFTER TDS &amp; DEDUCTION</td>
+                            <td class="num-cell" style="font-weight: 700;">₹@jswAfterTdsAndDed.ToString("N2")</td>
+                        </tr>
+                        <tr>
+                            <td style="font-weight: 700;">EARLY BANK FEE / DISCOUNT</td>
+                            <td class="num-cell" style="font-weight: 700;">₹@jswEarlyBankFee.ToString("N2")</td>
+                        </tr>
+                        <tr class="reconcile-final">
+                            <td style="font-weight: 800;">NET PAYMENT</td>
+                            <td class="num-cell" style="font-weight: 800; color: #0d6efd;">₹@jswNetPayment.ToString("N2")</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        <!-- UltraTech / Manikgarh: existing AFTER TDS / AFTER GST / AFTER DED layout -->
+                        <tr>
+                            <td style="font-weight: 700;">AFTER TDS</td>
+                            <td class="num-cell" style="font-weight: 700;">₹@Model.AfterTds.ToString("N2")</td>
+                        </tr>
+                        <tr>
+                            <td style="font-weight: 700;">AFTER GST</td>
+                            <td class="num-cell" style="font-weight: 700;">₹@Model.AfterGst.ToString("N2")</td>
+                        </tr>
+                        <tr class="reconcile-final">
+                            <td style="font-weight: 800;">AFTER DED (NET PAYMENT)</td>
+                            <td class="num-cell" style="font-weight: 800; color: #0d6efd;">₹@Model.AfterDed.ToString("N2")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Audit & Signatures Footer -->
+        <div class="signatures-grid">
+            <div class="sig-box">PREPARED BY (ACCOUNTS)</div>
+            <div class="sig-box">VERIFIED BY (LOGISTICS)</div>
+            <div class="sig-box">AUTHORIZED SIGNATORY</div>
+        </div>
+    </div>
+
+</body>
+</html>
+

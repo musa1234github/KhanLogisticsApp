@@ -1,0 +1,134 @@
+@model KhanLogistics.Models.ViewModel.ManualBillPaymentCreateVm
+@{
+    ViewData["Title"] = $"Record Payment - {Model.BillNum}";
+}
+
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h2 class="h3 font-weight-bold mb-1">Record Payment</h2>
+                    <div class="text-muted">
+                        Bill: <strong class="font-monospace text-primary">@Model.BillNum</strong> &bull; Factory: <strong>@Model.FactoryName</strong> &bull; Vendor: <strong>@Model.VendorName</strong>
+                    </div>
+                </div>
+                <div>
+                    <a asp-action="Details" asp-route-id="@Model.ManualBillID" class="btn btn-outline-secondary">&larr; Back to Bill</a>
+                </div>
+            </div>
+
+            <!-- Balance Status Banner -->
+            <div class="card bg-light border shadow-sm mb-4">
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-md-4">
+                            <div class="small text-muted font-weight-bold">TOTAL BILL AMOUNT</div>
+                            <div class="fs-5 font-weight-bold">₹@Model.ActualAmount.ToString("N2")</div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="small text-muted font-weight-bold">ALREADY RECEIVED</div>
+                            <div class="fs-5 font-weight-bold text-success">₹@Model.AlreadyReceived.ToString("N2")</div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="small text-muted font-weight-bold">REMAINING BALANCE</div>
+                            <div class="fs-5 font-weight-bold text-danger">₹@Model.RemainingBalance.ToString("N2")</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <form asp-action="AddPayment" method="post" class="card shadow-sm border-0">
+                @Html.AntiForgeryToken()
+                <input type="hidden" asp-for="ManualBillID" />
+                <input type="hidden" asp-for="BillNum" />
+                <input type="hidden" asp-for="FactoryName" />
+                <input type="hidden" asp-for="VendorName" />
+                <input type="hidden" asp-for="ActualAmount" />
+                <input type="hidden" asp-for="AlreadyReceived" />
+                <input type="hidden" asp-for="RemainingBalance" />
+
+                <div class="card-header bg-success text-white font-weight-bold py-3">
+                    Payment Entry (Section 7)
+                </div>
+
+                <div class="card-body p-4">
+                    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label asp-for="PaymentReceivedDate" class="form-label font-weight-bold">
+                                Payment Received Date <span class="text-danger">*</span>
+                            </label>
+                            <input asp-for="PaymentReceivedDate" type="date" class="form-control" required />
+                            <span asp-validation-for="PaymentReceivedDate" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="PaymentReceivedAmount" class="form-label font-weight-bold">
+                                Received Amount (₹) <span class="text-danger">*</span>
+                            </label>
+                            <div class="input-group">
+                                <span class="input-group-text">₹</span>
+                                <input asp-for="PaymentReceivedAmount" type="number" step="0.01" min="0.01" class="form-control font-weight-bold text-end fs-5 text-success" required />
+                            </div>
+                            <small class="text-muted">Supports partial payments.</small>
+                            <span asp-validation-for="PaymentReceivedAmount" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label asp-for="PaymentReference" class="form-label font-weight-bold">
+                                Payment Reference (UTR / Cheque / Voucher)
+                            </label>
+                            <input asp-for="PaymentReference" class="form-control font-monospace" placeholder="e.g. UTR12345678, CHQ-9988..." />
+                            <span asp-validation-for="PaymentReference" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-3">
+                            <label asp-for="TDSAmount" class="form-label font-weight-bold">TDS Deducted (₹)</label>
+                            <div class="input-group">
+                                <span class="input-group-text">₹</span>
+                                <input asp-for="TDSAmount" type="number" step="0.01" min="0" class="form-control text-end" value="0.00" />
+                            </div>
+                            <span asp-validation-for="TDSAmount" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-3">
+                            <label asp-for="ShortageDeduction" class="form-label font-weight-bold">Shortage Deduction (₹)</label>
+                            <div class="input-group">
+                                <span class="input-group-text">₹</span>
+                                <input asp-for="ShortageDeduction" type="number" step="0.01" min="0" class="form-control text-end" value="0.00" />
+                            </div>
+                            <span asp-validation-for="ShortageDeduction" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Remarks" class="form-label">Payment Remarks</label>
+                        <input asp-for="Remarks" class="form-control" placeholder="Optional notes about this payment..." />
+                        <span asp-validation-for="Remarks" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <div class="card-footer bg-light p-3 d-flex justify-content-between align-items-center">
+                    <span class="text-muted small">
+                        Recorded strictly into <code>TblManualBillPayments</code> without modifying <code>PaymentTables</code>.
+                    </span>
+                    <div>
+                        <a asp-action="Details" asp-route-id="@Model.ManualBillID" class="btn btn-secondary me-2">Cancel</a>
+                        <button type="submit" class="btn btn-success font-weight-bold px-4">
+                            💾 Save Payment
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
+

@@ -1,0 +1,287 @@
+@model KhanLogistics.Models.ViewModel.ManualBillPaymentUploadVm
+@{
+    ViewData["Title"] = "Upload Manual Bill Payments";
+}
+
+<div class="container-fluid py-3 px-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h2 class="h3 font-weight-bold mb-1">💳 Manual / Supplementary Bill Payment Upload</h2>
+            <p class="text-muted mb-0">Upload payment Excel files for Manual &amp; Supplementary Bills with Preview, Duplicate/Over-Settlement Detection &amp; Confirmation.</p>
+        </div>
+        <div>
+            <a asp-action="DownloadPaymentTemplate" class="btn btn-outline-success me-2">
+                📥 Download Excel Template
+            </a>
+            <a asp-action="Index" class="btn btn-outline-secondary">
+                ← Back to Manual Bills
+            </a>
+            <a asp-action="RecordGst" class="btn btn-outline-primary ms-2">
+                🏛️ Record GST Received
+            </a>
+        </div>
+    </div>
+
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <strong>&#10003; Success:</strong> @TempData["SuccessMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <strong>⚠️ Error:</strong> @TempData["ErrorMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    @if (Model.IsPreview)
+    {
+        <!-- Step 2: Preview & Confirmation Card -->
+        <div class="card shadow-sm border-primary mb-4" id="manualPaymentPreviewCard">
+            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center py-2">
+                <span class="font-weight-bold">🔍 Payment Upload Preview — @Model.FileName</span>
+                <span class="badge bg-light text-dark">Total Rows: @Model.TotalScanned</span>
+            </div>
+            <div class="card-body">
+                <div class="row text-center mb-3 g-2">
+                    <div class="col-md-3">
+                        <div class="p-2 border rounded bg-success bg-opacity-10">
+                            <h5 class="text-success font-weight-bold mb-0">@Model.TotalReady</h5>
+                            <div class="small text-muted">Ready to Import</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="p-2 border rounded bg-warning bg-opacity-10">
+                            <h5 class="text-warning font-weight-bold mb-0">@Model.TotalWarnings</h5>
+                            <div class="small text-muted">Warnings (Requires Confirmation)</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="p-2 border rounded bg-secondary bg-opacity-10">
+                            <h5 class="text-secondary font-weight-bold mb-0">@Model.TotalSkippedDuplicates</h5>
+                            <div class="small text-muted">Blocked Duplicates</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="p-2 border rounded bg-danger bg-opacity-10">
+                            <h5 class="text-danger font-weight-bold mb-0">@Model.TotalErrors</h5>
+                            <div class="small text-muted">Unmatched / Errors</div>
+                        </div>
+                    </div>
+                </div>
+
+                <form method="post" asp-action="ConfirmUploadPayment">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="BatchToken" value="@Model.BatchToken" />
+
+                    <div class="table-responsive mb-3">
+                        <table class="table table-sm table-bordered table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="text-center">Import</th>
+                                    <th class="text-center">#</th>
+                                    <th>Bill Number</th>
+                                    <th>Factory</th>
+                                    <th>Bank Ref / UTR</th>
+                                    <th class="text-center">Date</th>
+                                    <th class="text-end">Bill Actual</th>
+                                    <th class="text-end">Existing Settled</th>
+                                    <th class="text-end">New Received</th>
+                                    <th class="text-end">TDS</th>
+                                    <th class="text-end">Deduction</th>
+                                    <th class="text-center">Status</th>
+                                    <th>Validation / Instalment Confirmation</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in Model.ProcessedItems)
+                                {
+                                    <tr class="@(item.Status == "WarningCanOverride" ? "table-warning" : item.DuplicateSeverity == 2 ? "table-danger" : "")">
+                                        <td class="text-center">
+                                            @if (item.CanSelect)
+                                            {
+                                                <input type="checkbox" class="form-check-input" name="SelectedRowNumbers" value="@item.RowNumber" @(item.DefaultSelected ? "checked" : "") />
+                                            }
+                                            else
+                                            {
+                                                <span class="text-muted">-</span>
+                                            }
+                                        </td>
+                                        <td class="text-center font-monospace">@item.RowNumber</td>
+                                        <td class="font-weight-bold font-monospace">@item.BillNum</td>
+                                        <td>@(item.FactoryName ?? "-")</td>
+                                        <td class="font-monospace">@(string.IsNullOrEmpty(item.BankRefNo) ? "-" : item.BankRefNo)</td>
+                                        <td class="text-center font-monospace small">@(item.PaymentDate?.ToString("dd-MM-yyyy") ?? "-")</td>
+                                        <td class="text-end font-monospace">₹@item.BillActualAmount.ToString("N2")</td>
+                                        <td class="text-end font-monospace">₹@item.ExistingSettledAmount.ToString("N2")</td>
+                                        <td class="text-end font-monospace text-success font-weight-bold">₹@item.Received.ToString("N2")</td>
+                                        <td class="text-end font-monospace">₹@item.Tds.ToString("N2")</td>
+                                        <td class="text-end font-monospace">₹@item.Deduction.ToString("N2")</td>
+                                        <td class="text-center">
+                                            @if (item.Status == "Ready")
+                                            {
+                                                <span class="badge bg-success">Ready</span>
+                                            }
+                                            else if (item.Status == "WarningCanOverride")
+                                            {
+                                                <span class="badge bg-warning text-dark">@item.DuplicateCategory</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-danger">@item.Status</span>
+                                            }
+                                        </td>
+                                        <td class="small">
+                                            <div>@item.Message</div>
+                                            @if (item.Status == "WarningCanOverride")
+                                            {
+                                                <div class="mt-1 p-1 bg-white rounded border">
+                                                    <div class="form-check">
+                                                        <input type="checkbox" class="form-check-input" id="ovr_@item.RowNumber" name="OverrideConfirmedRowNumbers" value="@item.RowNumber" />
+                                                        <label class="form-check-label font-weight-bold text-dark" for="ovr_@item.RowNumber">Confirm genuine separate instalment</label>
+                                                    </div>
+                                                    <input type="text" class="form-control form-control-sm mt-1" name="OverrideRemarks[@item.RowNumber]" placeholder="Mandatory instalment remark..." />
+                                                </div>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="d-flex justify-content-between">
+                        <a asp-action="UploadPayment" class="btn btn-outline-secondary">Cancel Preview</a>
+                        <button type="submit" class="btn btn-success font-weight-bold px-4" @(Model.ProcessedItems.Any(x => x.CanSelect) ? "" : "disabled")>
+                            &#10003; Confirm &amp; Import Selected Payments
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    }
+
+    @if (Model.IsProcessed)
+    {
+        <!-- Final Import Result Card -->
+        <div class="card shadow-sm border-0 mb-4" id="manualPaymentResultCard">
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-2">
+                <span class="font-weight-bold">Payment Processing Results</span>
+                <span class="badge bg-light text-dark">Total Rows: @Model.TotalScanned</span>
+            </div>
+            <div class="card-body">
+                <div class="row text-center mb-3">
+                    <div class="col-md-4">
+                        <div class="p-3 border rounded bg-success bg-opacity-10">
+                            <h4 class="text-success font-weight-bold mb-0">@Model.TotalRecorded</h4>
+                            <div class="small text-muted font-weight-bold">Successfully Recorded</div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="p-3 border rounded bg-warning bg-opacity-10">
+                            <h4 class="text-warning font-weight-bold mb-0">@Model.TotalSkippedDuplicates</h4>
+                            <div class="small text-muted font-weight-bold">Skipped (Duplicate / Unconfirmed)</div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="p-3 border rounded bg-danger bg-opacity-10">
+                            <h4 class="text-danger font-weight-bold mb-0">@Model.TotalErrors</h4>
+                            <div class="small text-muted font-weight-bold">Errors / Unmatched</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="text-center" style="width: 50px;">#</th>
+                                <th>Bill Number</th>
+                                <th>Bank Ref No</th>
+                                <th class="text-center">Date</th>
+                                <th class="text-end">Amount</th>
+                                <th class="text-end">Received</th>
+                                <th class="text-end">TDS</th>
+                                <th class="text-end">GST</th>
+                                <th class="text-end">Deduction</th>
+                                <th class="text-center">Status</th>
+                                <th>Message / Audit</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in Model.ProcessedItems)
+                            {
+                                <tr>
+                                    <td class="text-center font-monospace">@item.RowNumber</td>
+                                    <td class="font-weight-bold font-monospace">@item.BillNum</td>
+                                    <td class="font-monospace">@(string.IsNullOrEmpty(item.BankRefNo) ? "-" : item.BankRefNo)</td>
+                                    <td class="text-center font-monospace small">@(item.PaymentDate?.ToString("dd-MM-yyyy") ?? "-")</td>
+                                    <td class="text-end font-monospace">₹@item.Amount.ToString("N2")</td>
+                                    <td class="text-end font-monospace text-success font-weight-bold">₹@item.Received.ToString("N2")</td>
+                                    <td class="text-end font-monospace">₹@item.Tds.ToString("N2")</td>
+                                    <td class="text-end font-monospace">₹@item.Gst.ToString("N2")</td>
+                                    <td class="text-end font-monospace">₹@item.Deduction.ToString("N2")</td>
+                                    <td class="text-center">
+                                        @if (item.Status == "Recorded")
+                                        {
+                                            <span class="badge bg-success">&#10003; Recorded</span>
+                                        }
+                                        else if (item.Status == "SkippedDuplicate")
+                                        {
+                                            <span class="badge bg-warning text-dark">&#9888; Skipped</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-danger">&#10007; @item.Status</span>
+                                        }
+                                    </td>
+                                    <td class="small @(item.Status == "Recorded" ? "text-success" : item.Status == "SkippedDuplicate" ? "text-muted font-italic" : "text-danger")">
+                                        @item.Message
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+
+    <!-- Dedicated Excel Upload Card (Manual Single-Entry Removed) -->
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-success text-white py-2">
+            <span class="font-weight-bold">📁 Upload Manual Bill Payment Excel Workbook (Preview → Confirm)</span>
+        </div>
+        <div class="card-body">
+            <p class="text-muted small">
+                All new Manual / Supplementary Bill payments are recorded exclusively through this Excel upload workflow with mandatory preview &amp; duplicate verification.
+                Challan Number, LR Number, and Dispatch Quantity are <strong>not</strong> required.
+            </p>
+            <div class="bg-light p-3 rounded mb-3 small border">
+                <strong class="text-dark">Supported Column Headers:</strong>
+                <ul class="mb-1 ps-3">
+                    <li><code>Bill Number</code> (or Bill No / Invoice) — <em>Required</em></li>
+                    <li><code>Received</code> (Net payment received amount) — <em>Required</em></li>
+                    <li><code>Bank Ref No</code> (or UTR / Doc No / Reference)</li>
+                    <li><code>Value date</code> (or Date / Posting Date)</li>
+                    <li><code>Amount</code> (Total bill amount), <code>Tds</code>, <code>GST</code>, <code>Deduction</code> (Shortage)</li>
+                </ul>
+                <span class="text-muted">&#9888; Exact duplicate references are blocked. Same-date/amount, transposed-digit near-amounts, and over-settlements require explicit confirmation + remark.</span>
+            </div>
+
+            <form method="post" asp-action="UploadPayment" enctype="multipart/form-data">
+                @Html.AntiForgeryToken()
+                <div class="mb-3">
+                    <label class="form-label font-weight-bold">Select Excel File (.xlsx, .xls)</label>
+                    <input type="file" name="File" class="form-control" accept=".xlsx,.xls" required />
+                </div>
+                <button type="submit" class="btn btn-success font-weight-bold px-4 shadow-sm py-2">
+                    🔍 Preview Payment Upload
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
